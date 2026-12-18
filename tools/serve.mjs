@@ -1,9 +1,8 @@
 // 開発・テスト用の静的ファイルサーバー（127.0.0.1 だけで受け付ける）
 //   node tools/serve.mjs [--port 3000] [--root .]
-// 環境変数 COMIC_CAMERA_BGM に音声ファイルのパスを入れると、/default-bgm で配る（起動時の自動読込用）
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
-import { resolve, extname, sep, basename } from 'node:path';
+import { resolve, extname, sep } from 'node:path';
 
 const args = process.argv.slice(2);
 const opt = (name, def) => {
@@ -26,7 +25,7 @@ const MIME = {
   '.wav': 'audio/wav',
 };
 
-function send(res, file, extraHeaders = {}) {
+function send(res, file) {
   let st;
   try {
     st = statSync(file);
@@ -39,7 +38,6 @@ function send(res, file, extraHeaders = {}) {
     'Content-Length': st.size,
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
-    ...extraHeaders,
   });
   createReadStream(file).pipe(res);
 }
@@ -66,13 +64,6 @@ createServer((req, res) => {
   } catch {
     res.writeHead(400);
     return res.end();
-  }
-  if (path.endsWith('/default-bgm')) {
-    const bgm = process.env.COMIC_CAMERA_BGM;
-    if (!bgm) return notFound(res);
-    return send(res, resolve(bgm), {
-      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(basename(bgm))}`,
-    });
   }
   // .git や .env などドットで始まるものは配らない
   if (path.split('/').some((seg) => seg.startsWith('.'))) return notFound(res);

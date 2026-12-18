@@ -1,7 +1,6 @@
 // 配布用の1ファイル版を作る：dist/ComicCamera.html（file:// で直接開いても動く）
-// あわせて起動ランチャー（launch.py・Start.command）を dist/ にコピーする
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync, chmodSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 mkdirSync('dist', { recursive: true });
@@ -34,6 +33,4 @@ const hash = (text) => `'sha256-${createHash('sha256').update(text).digest('base
 replaceOnce(/script-src 'self'; style-src 'self';/, `script-src ${hash(script)}; style-src ${hash(style)};`);
 
 writeFileSync('dist/ComicCamera.html', html);
-for (const f of ['launch.py', 'Start.command', 'README.txt']) copyFileSync(`tools/launcher/${f}`, `dist/${f}`);
-chmodSync('dist/Start.command', 0o755);
 console.log(`dist/ComicCamera.html（${(html.length / 1024).toFixed(1)} KB）`);

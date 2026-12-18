@@ -37,12 +37,7 @@ npm install
 npm run build        # dist/ComicCamera.html ができる
 ```
 
-- `dist/ComicCamera.html` を Chrome で開けば使えます（ダブルクリックで開いて OK）
-- 毎回同じ BGM を自動で読み込みたいときは、起動ランチャーを使います
-
-  ```bash
-  python3 dist/launch.py ~/Music/bgm.m4a   # Mac なら dist/Start.command をダブルクリックでも可
-  ```
+`dist/ComicCamera.html` を Chrome で開けば使えます（ダブルクリックで開いて OK）。
 
 GitHub の Actions の実行結果から、ビルド済みの `ComicCamera.html` を「ComicCamera」という名前でダウンロードすることもできます。
 
@@ -53,7 +48,7 @@ Node.js 20 以上が必要です。素の HTML・CSS・JavaScript（ES Modules�
 ```bash
 npm install
 npx playwright install chromium   # 初回だけ
-npm run dev                       # http://127.0.0.1:3000/ （COMIC_CAMERA_BGM=音声ファイル で既定 BGM）
+npm run dev                       # http://127.0.0.1:3000/
 ```
 
 | コマンド              | 内容                                  |

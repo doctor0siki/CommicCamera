@@ -1,7 +1,6 @@
 # Comic Camera 説明書
 
 漫画の画像に、音楽に合わせたカメラワークを付けて動画にするまでの使い方です。
-画面の写真は `npm run screenshots` で撮り直せます。
 
 ![Comic Camera の画面](images/overview.png)
 
@@ -20,12 +19,7 @@
 
 ## 1. 開き方
 
-配布用の `ComicCamera.html` を **Chrome** で開きます。ダブルクリックで開いても動きます。インストールはいりません。
-
-| 開き方                | 手順                                                | 向いているとき                        |
-| --------------------- | --------------------------------------------------- | ------------------------------------- |
-| HTML を直接開く       | `ComicCamera.html` をダブルクリック                 | いつもの使い方                        |
-| 起動ランチャー（Mac） | `Start.command` をダブルクリック（Python 3 が必要） | 毎回同じ BGM を自動で読み込みたいとき |
+配布用の `ComicCamera.html` を **Chrome** でダブルクリックして開きます。インストールはいりません。
 
 `ComicCamera.html` は `npm run build` で `dist/` にできます。GitHub の Actions の実行結果から、「ComicCamera」という名前でダウンロードすることもできます。
 

@@ -6,7 +6,7 @@
     <!-- 外部へ通信させない（画像・音源をブラウザの外へ出さない）。1ファイル版ではビルドがハッシュ付きに置き換える -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src data: blob:; base-uri 'none'; form-action 'none'"
     />
     <title>Comic Camera</title>
     <link rel="stylesheet" href="css/style.css" />
@@ -367,7 +367,6 @@
           <label class="check"><input type="checkbox" id="audioLength" checked /> 動画の長さを BGM に合わせる</label>
           <label class="check"><input type="checkbox" id="includeAudio" checked /> 書き出しに BGM を含める</label>
           <p id="audioInfo" class="hint">BGMを読み込むと波形が表示されます。</p>
-          <p id="defaultAudioStatus" class="hint"></p>
         </fieldset>
         <fieldset>
           <legend>クリック音 <small>試聴だけ・動画には入りません</small></legend>
