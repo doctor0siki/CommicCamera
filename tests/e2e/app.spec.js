@@ -56,15 +56,32 @@ test.describe('起動', () => {
 });
 
 test.describe('画面の部品', () => {
-  test('右の設定はタブで「地点」と「BGM」を切り替える', async ({ app: { page } }) => {
+  test('地図・地点の設定・プレビューと BGM の設定を横に並べる（タブは無い）', async ({ app: { page } }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
     await expect(page.locator('#panePoint')).toBeVisible();
-    await expect(page.locator('#paneAudio')).toBeHidden();
-    await page.locator('#tabAudio').click();
-    await expect(page.locator('#tabAudio')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#paneAudio')).toBeVisible();
-    await expect(page.locator('#panePoint')).toBeHidden();
-    await page.locator('#tabPoint').click();
-    await expect(page.locator('#panePoint')).toBeVisible();
+    await expect(page.locator('[role=tab]')).toHaveCount(0);
+    const box = async (sel) => page.locator(sel).boundingBox();
+    const map = await box('.map-panel'),
+      point = await box('#panePoint'),
+      preview = await box('#previewPanel'),
+      bgm = await box('#paneAudio'),
+      timeline = await box('.timeline');
+    expect(map.x).toBeLessThan(point.x);
+    expect(point.x).toBeLessThan(preview.x);
+    expect(preview.y).toBeLessThan(bgm.y);
+    expect(Math.abs(preview.x - bgm.x)).toBeLessThan(2);
+    expect(preview.width).toBeLessThan(map.width / 2);
+    expect(timeline.y).toBeGreaterThan(map.y + map.height - 1);
+  });
+
+  test('プレビューを全画面にし、戻せる', async ({ app: { page } }) => {
+    await page.locator('#previewFullscreen').click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('previewPanel');
+    await expect(page.locator('#previewFullscreen')).toHaveAttribute('aria-label', '全画面を終了');
+    await page.locator('#previewFullscreen').click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+    await expect(page.locator('#previewFullscreen')).toHaveAttribute('aria-label', 'プレビューを全画面にする');
   });
 
   test('地図の案内ボタンから画像を選べ、開くと案内が消えて「差し替え」になる', async ({ app: { page } }) => {
@@ -511,7 +528,6 @@ test.describe('BPM', () => {
     await expect(page.locator('#metroVolume')).toHaveValue('100');
     await expect(page.locator('#metroVolText')).toHaveText('100%');
     await expect(page.locator('#metroVolume')).toHaveAttribute('max', '300');
-    await page.locator('#tabAudio').click();
     await page.locator('#metroVolume').fill('250');
     await expect(page.locator('#metroVolText')).toHaveText('250%');
   });
@@ -588,6 +604,7 @@ test.describe('BPM', () => {
 test.describe('BGM', () => {
   test('波形をクリックするとその位置を表示するだけで、再生はしない', async ({ app: { page } }) => {
     await openAudio(page, 2);
+    await page.locator('#wave').scrollIntoViewIfNeeded();
     const box = await page.locator('#wave').boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page.locator('#clock')).toHaveText('1.00 / 2.00 秒');
@@ -600,6 +617,7 @@ test.describe('BGM', () => {
     await openAudio(page, 2);
     await page.locator('#play').click();
     await expect(page.locator('#play')).toHaveAttribute('aria-label', '一時停止');
+    await page.locator('#wave').scrollIntoViewIfNeeded();
     const box = await page.locator('#wave').boundingBox();
     await page.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
     await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
