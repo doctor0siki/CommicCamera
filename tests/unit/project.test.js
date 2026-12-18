@@ -38,7 +38,7 @@ describe('buildProject / parseProject', () => {
       rotationEase: 'same',
       curve: 100,
     });
-    expect(p).toMatchObject({ bpm: 400, beats: 1, quantize: true, metroVolume: 100 });
+    expect(p).toMatchObject({ bpm: 400, beats: 1, quantize: true, metroVolume: 80 });
   });
 
   it('クオンタイズの細かさは 8分音符（0.5拍）〜4小節（16拍）を受け付ける', () => {
@@ -56,10 +56,11 @@ describe('buildProject / parseProject', () => {
     expect(parseProject({ version: 2, image: 'data:image/png;base64,A', points: [] }).bpm).toBe(120);
   });
 
-  it('クリック音量は 300% まで残し、超えたら 300% にする', () => {
-    const base = { version: 2, image: 'data:image/png;base64,A', points: [] };
-    expect(parseProject({ ...base, metroVolume: 250 }).metroVolume).toBe(250);
-    expect(parseProject({ ...base, metroVolume: 999 }).metroVolume).toBe(300);
+  it('クリック音量は 100% まで（超えたら 100%）、無ければ 80%', () => {
+    const base = { version: 3, images: ['data:image/png;base64,A'], points: [] };
+    expect(parseProject({ ...base, metroVolume: 60 }).metroVolume).toBe(60);
+    expect(parseProject({ ...base, metroVolume: 250 }).metroVolume).toBe(100);
+    expect(parseProject(base).metroVolume).toBe(80);
   });
 
   it.each([

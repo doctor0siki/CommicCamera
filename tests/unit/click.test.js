@@ -24,14 +24,17 @@ function simulate(percent, rate = 48000) {
   return { energy, peak };
 }
 
-describe('clickShape：クリック音の音量（0〜300%）', () => {
-  it('音量を上げるほど音のエネルギーが増え、300% は 100% の 2 倍を超える', () => {
-    const e = [25, 50, 100, 200, 300].map((v) => simulate(v).energy);
+describe('clickShape：クリック音の音量（0〜100%。100% は以前の 300% の大きさ）', () => {
+  it('音量を上げるほど音のエネルギーが増え、100% は 33% の 2 倍を超える', () => {
+    const e = [8, 17, 33, 67, 100].map((v) => simulate(v).energy);
     for (let i = 1; i < e.length; i++) expect(e[i]).toBeGreaterThan(e[i - 1]);
     expect(e[4]).toBeGreaterThan(e[2] * 2);
   });
   it('どの音量でも山は 1 を超えない（割れない）', () => {
-    for (const v of [0, 50, 100, 200, 300]) expect(simulate(v).peak).toBeLessThanOrEqual(1);
+    for (const v of [0, 17, 33, 67, 100]) expect(simulate(v).peak).toBeLessThanOrEqual(1);
+  });
+  it('100% は以前の 300% と同じ音（山・歪み・長さ）', () => {
+    expect(clickShape(100)).toEqual({ gain: 0.9, drive: 7, decay: 0.105 });
   });
   it('0% は鳴らさない', () => {
     expect(clickShape(0).gain).toBe(0);
