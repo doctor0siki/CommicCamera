@@ -68,7 +68,7 @@ npm run dev                       # http://127.0.0.1:3000/
 | [docs/architecture.md](docs/architecture.md) | コードの構成                 |
 | [AGENTS.md](AGENTS.md)                       | 開発のルール（人と AI 共通） |
 
-ブランチは `main`（リリース）・`develop`（統合）です。作業ブランチから develop へ PR を出してください。
+ブランチは `master`（リリース）・`develop`（統合）です。作業ブランチから develop へ PR を出してください。
 
 ## 素材について
 
