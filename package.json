@@ -1,0 +1,28 @@
+{
+  "name": "comic-camera",
+  "version": "1.9.0",
+  "private": true,
+  "description": "漫画・アメコミ風の静止画に、音楽に合わせたカメラワークを付けて動画にするブラウザのツール",
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/serve.mjs --port 3000",
+    "build": "node tools/build.mjs",
+    "format": "prettier --write .",
+    "lint": "prettier --check . && eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm run test && npm run build && npm run test:e2e"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "vitest": "^4.1.12"
+  }
+}

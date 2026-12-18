@@ -1,0 +1,235 @@
+// 今の動き（v1.9）を固めるテスト。リファクタリングの前後で同じ結果になることを確かめる
+import { readFile } from 'node:fs/promises';
+import { test, expect, openImage, openAudio, clickMap, rows, startTimes } from './fixtures.js';
+
+test.describe('起動', () => {
+  test('エラーなく開き、書き出し形式を表示する', async ({ app: { page, errors } }) => {
+    await expect(page).toHaveTitle(/Comic Camera/);
+    await expect(page.locator('#format')).toHaveText(/MP4 対応|WebM 対応|書き出し非対応/);
+    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('画像', () => {
+  test('画像を開くと元画像の大きさを表示する', async ({ app: { page } }) => {
+    await openImage(page, 320, 180);
+    await expect(page.locator('#mapInfo')).toHaveText('元画像 320 × 180 px ｜ 0 地点');
+  });
+
+  test('差し替えても地点を保持する', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    await openImage(page, 640, 360, 'other.png');
+    await expect(page.locator('#mapInfo')).toHaveText('元画像 640 × 360 px ｜ 2 地点');
+    await expect(page.locator('#status')).toContainText('画像を差し替えました：other.png');
+  });
+});
+
+test.describe('キーフレーム', () => {
+  test('地図をクリックすると地点が増え、拍の間隔で並ぶ', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    const r = await rows(page);
+    expect(r.map((x) => x[0])).toEqual(['1', '2', '3']);
+    expect(r[0][2]).toBe('25% / 50%');
+    expect(r[0][3]).toBe('350%');
+    // BPM 180・1拍 = 0.333 秒ごと
+    expect(await startTimes(page)).toEqual(['0.00 s', '0.33 s', '0.67 s']);
+    await expect(page.locator('#mapInfo')).toContainText('3 地点');
+  });
+
+  test('拍に合わせないときは停止0.6秒＋移動0.5秒で並ぶ', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#autoBeat').uncheck();
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+  });
+
+  test('一覧から削除しても他の地点の開始時刻を保持する', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    await page.locator('#points tr').nth(1).getByRole('button', { name: '地点 2 を削除' }).click();
+    expect(await startTimes(page)).toEqual(['0.00 s', '0.67 s']);
+    await expect(page.locator('#status')).toHaveText('地点 2 を削除しました（他の地点の時刻を保持）');
+  });
+
+  test('開始時刻をダブルクリックで編集できる', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await page.locator('#points tr').nth(1).locator('td').nth(1).dblclick();
+    const input = page.getByLabel('地点 2 の開始時刻（秒）');
+    await input.fill('1.5');
+    await input.press('Enter');
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.50 s']);
+    await expect(page.locator('#status')).toHaveText('地点 2 の開始時刻を 1.50 秒に変更しました');
+  });
+
+  test('地点設定の拡大率・回転が一覧に反映される', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    await page.locator('#zoomN').fill('200');
+    await page.locator('#zoomN').press('Enter');
+    await page.locator('#rotationN').fill('-10');
+    await page.locator('#rotationN').press('Enter');
+    const r = await rows(page);
+    expect(r[0][3]).toBe('200%');
+    expect(r[0][4]).toBe('-10°');
+    await expect(page.locator('#pointTitle')).toHaveText('地点 1');
+  });
+
+  test('全地点クリアで一覧が空になる', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await page.locator('#clear').click();
+    expect(await rows(page)).toEqual([]);
+    await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
+  });
+});
+
+test.describe('Undo / Redo', () => {
+  test('ボタンで元に戻し、やり直せる', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    await page.locator('#undo').click();
+    expect(await rows(page)).toHaveLength(1);
+    await expect(page.locator('#status')).toHaveText('Undo：編集を元に戻しました');
+    await page.locator('#redo').click();
+    expect(await rows(page)).toHaveLength(2);
+    await expect(page.locator('#status')).toHaveText('Redo：編集をやり直しました');
+  });
+
+  test('キーボード（Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z）で操作できる', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    await page.keyboard.press('Control+z');
+    expect(await rows(page)).toHaveLength(1);
+    await page.keyboard.press('Control+y');
+    expect(await rows(page)).toHaveLength(2);
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+Shift+z');
+    expect(await rows(page)).toHaveLength(2);
+  });
+});
+
+test.describe('BPM', () => {
+  test('全地点をBPMで均等配置する', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#autoBeat').uncheck();
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    await page.locator('#bpm').fill('120');
+    await page.locator('#bpm').press('Enter');
+    await expect(page.locator('#beatInfo')).toHaveText('0.500 秒 / 地点');
+    await page.locator('#alignBeat').click();
+    expect(await startTimes(page)).toEqual(['0.00 s', '0.50 s', '1.00 s']);
+    await expect(page.locator('#autoBeat')).toBeChecked();
+  });
+});
+
+test.describe('BGM', () => {
+  test('BGMを開くと長さを表示し、動画の尺がBGMに合う', async ({ app: { page } }) => {
+    await openAudio(page, 2);
+    await expect(page.locator('#audioInfo')).toContainText('BGM 2.00 秒');
+    await expect(page.locator('#clock')).toHaveText('0.00 / 2.00 秒');
+    await expect(page.locator('#audioPlay')).toBeEnabled();
+  });
+
+  test('BGMを外すと未設定に戻る', async ({ app: { page } }) => {
+    await openAudio(page, 2);
+    await page.locator('#removeAudio').click();
+    await expect(page.locator('#audioName')).toHaveText('未設定');
+    await expect(page.locator('#audioPlay')).toBeDisabled();
+  });
+
+  test('再生・一時停止（ボタンとスペースキー）', async ({ app: { page } }) => {
+    await openAudio(page, 2);
+    await page.locator('#play').click();
+    await expect(page.locator('#play')).toHaveText('Ⅱ 一時停止');
+    await expect(page.locator('#clock')).not.toHaveText(/^0\.00 /);
+    await page.locator('h1').click();
+    await page.keyboard.press('Space');
+    await expect(page.locator('#play')).toHaveText('▶ 再生');
+    await page.locator('#rewind').click();
+    await expect(page.locator('#clock')).toHaveText('0.00 / 2.00 秒');
+  });
+});
+
+test.describe('プロジェクト', () => {
+  test('保存したプロジェクトを読み込むと地点が戻る', async ({ app: { page } }, testInfo) => {
+    await openImage(page);
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    await page.locator('#zoomN').fill('500');
+    await page.locator('#zoomN').press('Enter');
+    const before = await rows(page);
+
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#saveProject').click()]);
+    expect(download.suggestedFilename()).toBe('comic-camera-project.json');
+    const file = testInfo.outputPath('project.json');
+    await download.saveAs(file);
+    const json = JSON.parse(await readFile(file, 'utf8'));
+    expect(json.version).toBe(2);
+    expect(json.image).toMatch(/^data:image\/png;base64,/);
+    expect(json.points).toHaveLength(2);
+    expect(json.points[1]).toMatchObject({ z: 500, r: 0, ease: 'smooth', zoomEase: 'same', rotationEase: 'same', curve: 0 });
+    expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, seekPlay: true, metro: true, metroVolume: 45 });
+
+    await page.reload();
+    await page.locator('#projectFile').setInputFiles(file);
+    await expect(page.locator('#status')).toHaveText('プロジェクトを読み込みました');
+    expect(await rows(page)).toEqual(before);
+  });
+
+  test('壊れたプロジェクトは読み込まない', async ({ app: { page } }) => {
+    await page.locator('#projectFile').setInputFiles({
+      name: 'broken.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"version":9}'),
+    });
+    await expect(page.locator('#status')).toHaveText('プロジェクトを開けませんでした');
+  });
+});
+
+test.describe('書き出し', () => {
+  test('地点が無いと書き出さない', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#export').click();
+    await expect(page.locator('#status')).toHaveText('地点を追加して、停止・移動時間を設定してください');
+  });
+
+  test('動画ファイルを書き出す', async ({ app: { page } }) => {
+    test.slow();
+    await openImage(page);
+    await page.locator('#removeAudio').click();
+    await page.locator('#autoBeat').uncheck();
+    await clickMap(page, 0.3, 0.5);
+    await page.locator('#hold').fill('0.3');
+    await page.locator('#hold').press('Enter');
+    await page.locator('#travel').fill('0.3');
+    await page.locator('#travel').press('Enter');
+    await clickMap(page, 0.7, 0.5);
+    await page.locator('#hold').fill('0.3');
+    await page.locator('#hold').press('Enter');
+    await page.locator('#res').selectOption('1280');
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 20_000 }),
+      page.locator('#export').click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^comic-camera\.(mp4|webm)$/);
+    const path = await download.path();
+    expect((await readFile(path)).length).toBeGreaterThan(1000);
+    await expect(page.locator('#status')).toHaveText(/^書き出し完了：(MP4|WEBM) \/ 1280 × 720$/);
+  });
+});
