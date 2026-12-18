@@ -77,8 +77,10 @@ export function transition(p, q, t, aspect = A) {
 export function camera(p, iw, ih) {
   const scale = (Math.min(W / iw, H / ih) * p.z) / 100;
   const rad = (p.r * Math.PI) / 180;
-  const ex = (Math.abs(Math.cos(rad)) * W + Math.abs(Math.sin(rad)) * H) / 2 / scale / iw,
-    ey = (Math.abs(Math.sin(rad)) * W + Math.abs(Math.cos(rad)) * H) / 2 / scale / ih;
+  // 中心は「角度0の枠」が画像に収まる範囲に制限する。回転は制限に入れないので、
+  // 角度をつけた枠は画像の外へはみ出せる（はみ出した所は黒く映る）
+  const ex = W / 2 / scale / iw,
+    ey = H / 2 / scale / ih;
   return { x: ex >= 0.5 ? 0.5 : clamp(p.x, ex, 1 - ex), y: ey >= 0.5 ? 0.5 : clamp(p.y, ey, 1 - ey), scale, rad };
 }
 
