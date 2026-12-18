@@ -313,6 +313,28 @@ select:disabled {
   color: var(--text-muted);
 }
 
+.view-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.view-zoom .icon-btn {
+  width: 30px;
+  min-height: 30px;
+}
+.zoom-text {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+#map.panning {
+  cursor: grab;
+}
+#map.panning:active {
+  cursor: grabbing;
+}
 .segmented {
   display: inline-flex;
   padding: 2px;

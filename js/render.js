@@ -59,13 +59,31 @@ export function drawFrame(c, p) {
   ctx.restore();
 }
 
-/** 地図の中で画像が描かれる範囲 */
+/** 地図の中で画像が描かれる範囲（表示の拡大・移動を含む。canvas の画素） */
 export function mapRect() {
-  const { img } = state;
+  const { img, mapView: v } = state;
   const s = Math.min(map.width / img.naturalWidth, map.height / img.naturalHeight),
     w = img.naturalWidth * s,
     h = img.naturalHeight * s;
-  return { x: (map.width - w) / 2, y: (map.height - h) / 2, w, h };
+  return { x: ((map.width - w) / 2) * v.z + v.x, y: ((map.height - h) / 2) * v.z + v.y, w: w * v.z, h: h * v.z };
+}
+
+/** canvas は縮めて表示されるので、線や丸は表示の大きさに合わせて太らせる（画面 1px あたりの canvas の画素） */
+export function mapScale() {
+  return map.width / (map.clientWidth || map.width);
+}
+
+/** 選んでいる地点の枠の回転つまみ（canvas の画素）。無ければ null */
+export function rotateHandle() {
+  const p = state.points[state.selected];
+  if (!ready() || !p || state.playing) return null;
+  const r = mapRect(),
+    k = mapScale(),
+    a = cameraOf(p),
+    cx = r.x + a.x * r.w,
+    cy = r.y + a.y * r.h,
+    d = ((H / a.scale / state.img.naturalHeight) * r.h) / 2 + 22 * k;
+  return { cx, cy, x: cx - d * Math.sin(a.rad), y: cy - d * Math.cos(a.rad), k };
 }
 
 /** 地図：画像・経路・映る範囲（青い枠）・地点の番号を描く */
@@ -81,7 +99,7 @@ export function mapDraw(p = state.points[state.selected]) {
   }
   const r = mapRect();
   // canvas は縮めて表示されるので、線や番号は表示の大きさに合わせて太らせる
-  const k = map.width / (map.clientWidth || map.width);
+  const k = mapScale();
   mc.drawImage(img, r.x, r.y, r.w, r.h);
   // 経路と枠が見えるよう、画像を少しだけ白く寄せる
   mc.fillStyle = alpha(c.surface, 0.25);
@@ -129,6 +147,26 @@ export function mapDraw(p = state.points[state.selected]) {
     mc.strokeStyle = c.accent;
     mc.lineWidth = 2.5 * k;
     mc.strokeRect(-vw / 2, -vh / 2, vw, vh);
+    mc.restore();
+  }
+
+  // 回転つまみ（選んでいる地点を表示しているときだけ）
+  const handle = p === points[selected] ? rotateHandle() : null;
+  if (handle) {
+    const a = cameraOf(p),
+      top = ((H / a.scale / img.naturalHeight) * r.h) / 2;
+    mc.save();
+    mc.strokeStyle = c.accent;
+    mc.lineWidth = 2 * k;
+    mc.beginPath();
+    mc.moveTo(handle.cx - top * Math.sin(a.rad), handle.cy - top * Math.cos(a.rad));
+    mc.lineTo(handle.x, handle.y);
+    mc.stroke();
+    mc.beginPath();
+    mc.arc(handle.x, handle.y, 7 * k, 0, 2 * Math.PI);
+    mc.fillStyle = c.surface;
+    mc.fill();
+    mc.stroke();
     mc.restore();
   }
 

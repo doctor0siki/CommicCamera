@@ -1,4 +1,5 @@
-// キーボード操作：⌘Z / Ctrl+Z で Undo、⌘Y・⌘⇧Z で Redo、Space で再生・一時停止
+// キーボード操作：⌘Z / Ctrl+Z で Undo、⌘Y・⌘⇧Z で Redo、Space で再生・一時停止（地図の上では押しながらドラッグで表示の移動）
+import { $ } from '../dom.js';
 import { state } from '../state.js';
 import { play } from '../app.js';
 import { historyStep } from '../history.js';
@@ -19,6 +20,24 @@ export function bindShortcuts() {
       return;
     if (e.target.closest('input,textarea,select,[contenteditable="true"]')) return;
     e.preventDefault();
-    if (!e.repeat) play();
+    if (e.repeat) return;
+    // 地図の上では、押しているあいだは表示の移動。動かさずに離したら再生・一時停止
+    if (state.mapHover) {
+      state.spaceHeld = true;
+      state.spacePanned = false;
+      $('map').classList.add('panning');
+      return;
+    }
+    play();
+  });
+  document.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space' || !state.spaceHeld) return;
+    state.spaceHeld = false;
+    $('map').classList.remove('panning');
+    if (!state.spacePanned && !state.exporting) play();
+  });
+  window.addEventListener('blur', () => {
+    state.spaceHeld = false;
+    $('map').classList.remove('panning');
   });
 }

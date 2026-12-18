@@ -38,6 +38,8 @@
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
       </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
       <symbol id="i-pencil" viewBox="0 0 24 24">
         <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
         <path d="m13.5 6.5 4 4" />
@@ -150,6 +152,16 @@
               <svg><use href="#i-move" /></svg>移動
             </button>
           </div>
+          <div class="view-zoom" role="group" aria-label="地図の表示の拡大">
+            <button id="mapZoomOut" class="icon-btn" title="表示を縮小（⌘/Ctrl＋ホイール）" aria-label="表示を縮小">
+              <svg><use href="#i-minus" /></svg>
+            </button>
+            <span id="mapZoomText" class="zoom-text">100%</span>
+            <button id="mapZoomIn" class="icon-btn" title="表示を拡大（⌘/Ctrl＋ホイール）" aria-label="表示を拡大">
+              <svg><use href="#i-plus" /></svg>
+            </button>
+            <button id="mapFit" class="ghost" title="表示を全体に戻す">全体</button>
+          </div>
           <button id="clear" class="ghost danger-text" title="すべての地点を消します">全地点クリア</button>
         </div>
         <div class="stage">
@@ -160,7 +172,10 @@
           </button>
         </div>
         <p id="mapInfo" class="hint"></p>
-        <p class="hint">クリックで地点を追加・番号をドラッグで移動・ホイールで拡大率。青い枠が映る範囲です。</p>
+        <p class="hint">
+          クリックで地点を追加・番号をドラッグで移動・枠の上の丸をドラッグで回転（Shift で 5° 刻み）・ホイールで拡大率。
+          ⌘/Ctrl＋ホイールで表示を拡大、Space＋ドラッグで表示を移動。青い枠が映る範囲です。
+        </p>
       </section>
 
       <!-- 中央：プレビュー -->

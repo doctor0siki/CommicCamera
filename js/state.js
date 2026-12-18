@@ -13,6 +13,15 @@ export const state = {
   mode: 'add',
   /** ドラッグ中の地点の番号（-1 = なし） */
   drag: -1,
+  /** 地図でのドラッグの種類：'point'（地点を動かす）／'rotate'（枠を回す）／'pan'（表示を動かす） */
+  dragMode: 'point',
+  /** 地図の表示の拡大率と、ずらした量（canvas の画素） */
+  mapView: { z: 1, x: 0, y: 0 },
+  /** 地図の上にポインターがあるか（Space で表示を動かすため） */
+  mapHover: false,
+  /** Space を押しているか・押しているあいだに表示を動かしたか */
+  spaceHeld: false,
+  spacePanned: false,
   /** クオンタイズの格子の細かさ（拍の数。0.5 = 8分音符・1 = 4分音符 … 16 = 4小節） */
   grid: 1,
   /** 1番の地点の開始時刻（秒） */

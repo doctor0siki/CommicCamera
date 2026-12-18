@@ -1,33 +1,100 @@
-// 地図（カメラ経路）の操作：クリックで地点追加・ドラッグで移動・ホイールで拡大率
+// 地図（カメラ経路）の操作：クリックで地点追加・ドラッグで移動・つまみで回転・ホイールで拡大率、
+// ⌘/Ctrl＋ホイールやボタンで表示の拡大、Space＋ドラッグ・ホイールボタンのドラッグで表示の移動
 import { $ } from '../dom.js';
 import { state } from '../state.js';
 import { clamp } from '../core/util.js';
 import { point } from '../core/camera.js';
 import { snapNew } from '../core/timing.js';
 import { ready, cameraOf, sync, pause, select, update, beatInterval } from '../app.js';
-import { map, mapRect } from '../render.js';
+import { map, mapRect, mapScale, mapDraw, rotateHandle } from '../render.js';
 import { historyBegin, historyEnd, historyGroupKey } from '../history.js';
+
+/** 表示の拡大率の範囲と、ボタンで切り替える段階 */
+const VIEW_MIN = 0.5,
+  VIEW_MAX = 8,
+  VIEW_STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
+/** 回転の範囲（°）と、Shift を押したときの刻み */
+const ROTATE_MAX = 30,
+  ROTATE_SNAP = 5;
+
+/** マウスの位置を canvas の画素にする */
+function canvasPoint(e) {
+  const b = map.getBoundingClientRect();
+  return { x: ((e.clientX - b.left) * map.width) / b.width, y: ((e.clientY - b.top) * map.height) / b.height };
+}
 
 /** マウスの位置を画像内の比率（0〜1）にする */
 function coords(e) {
-  const b = map.getBoundingClientRect(),
+  const c = canvasPoint(e),
     r = mapRect();
-  return {
-    x: clamp((((e.clientX - b.left) * map.width) / b.width - r.x) / r.w, 0, 1),
-    y: clamp((((e.clientY - b.top) * map.height) / b.height - r.y) / r.h, 0, 1),
-  };
+  return { x: clamp((c.x - r.x) / r.w, 0, 1), y: clamp((c.y - r.y) / r.h, 0, 1) };
+}
+
+/** 表示の拡大率を z にする。canvas の点 (px, py) は動かさない */
+function zoomView(z, px = map.width / 2, py = map.height / 2) {
+  const v = state.mapView,
+    nz = clamp(z, VIEW_MIN, VIEW_MAX);
+  v.x = px - ((px - v.x) * nz) / v.z;
+  v.y = py - ((py - v.y) * nz) / v.z;
+  v.z = nz;
+  viewRefresh();
+}
+
+/** 表示を全体に戻す */
+export function fitView() {
+  state.mapView = { z: 1, x: 0, y: 0 };
+  viewRefresh();
+}
+
+function viewRefresh() {
+  $('mapZoomText').textContent = `${Math.round(state.mapView.z * 100)}%`;
+  if (ready()) mapDraw();
+}
+
+/** 回転つまみのドラッグ：枠の中心からポインターへの向きを角度にする */
+function rotateTo(e) {
+  const h = rotateHandle();
+  if (!h) return;
+  const c = canvasPoint(e);
+  let deg = (Math.atan2(-(c.x - h.cx), -(c.y - h.cy)) * 180) / Math.PI;
+  deg = e.shiftKey ? Math.round(deg / ROTATE_SNAP) * ROTATE_SNAP : Math.round(deg);
+  state.points[state.drag].r = clamp(deg, -ROTATE_MAX, ROTATE_MAX);
+  sync();
 }
 
 export function bindMap() {
+  let panFrom = null;
+
   map.onpointerdown = (e) => {
     if (!ready() || state.exporting) return;
+    // 表示の移動：ホイールボタンのドラッグ、または Space を押しながらのドラッグ
+    if (e.button === 1 || state.spaceHeld) {
+      e.preventDefault();
+      const c = canvasPoint(e);
+      panFrom = { x: c.x - state.mapView.x, y: c.y - state.mapView.y };
+      state.dragMode = 'pan';
+      map.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (e.button !== 0) return;
     historyBegin('map');
     const { points } = state;
+    const k = mapScale();
+    // 選んでいる地点の回転つまみ（画面上で 12px 以内）
+    const h = rotateHandle(),
+      c = canvasPoint(e);
+    if (h && Math.hypot(c.x - h.x, c.y - h.y) < 12 * k) {
+      pause();
+      state.drag = state.selected;
+      state.dragMode = 'rotate';
+      map.setPointerCapture(e.pointerId);
+      return;
+    }
     const q = coords(e),
       r = mapRect();
     // 近くの地点（画面上で 16px 以内）をつかむ。番号の丸と同じく表示の大きさで測る
     let hit = -1,
-      dist = 16 * (map.width / (map.clientWidth || map.width));
+      dist = 16 * k;
     points.forEach((p, i) => {
       const a = cameraOf(p),
         d = Math.hypot((a.x - q.x) * r.w, (a.y - q.y) * r.h);
@@ -36,6 +103,7 @@ export function bindMap() {
         hit = i;
       }
     });
+    state.dragMode = 'point';
     if (hit >= 0) {
       select(hit);
       state.drag = hit;
@@ -56,8 +124,25 @@ export function bindMap() {
     }
     map.setPointerCapture(e.pointerId);
   };
+  // ホイールボタンの押し込みでブラウザの自動スクロールが始まらないようにする
+  map.onmousedown = (e) => {
+    if (e.button === 1) e.preventDefault();
+  };
   map.onpointermove = (e) => {
-    if (state.drag < 0 || state.exporting) return;
+    if (state.exporting) return;
+    if (state.dragMode === 'pan' && panFrom) {
+      const c = canvasPoint(e);
+      state.mapView.x = c.x - panFrom.x;
+      state.mapView.y = c.y - panFrom.y;
+      if (state.spaceHeld) state.spacePanned = true;
+      mapDraw();
+      return;
+    }
+    if (state.drag < 0) return;
+    if (state.dragMode === 'rotate') {
+      rotateTo(e);
+      return;
+    }
     const q = coords(e);
     state.points[state.drag].x = q.x;
     state.points[state.drag].y = q.y;
@@ -67,9 +152,14 @@ export function bindMap() {
     map.onpointercancel =
     map.onlostpointercapture =
       () => {
+        const wasPan = state.dragMode === 'pan';
+        panFrom = null;
         state.drag = -1;
-        historyEnd();
+        state.dragMode = 'point';
+        if (!wasPan) historyEnd();
       };
+  map.onpointerenter = () => (state.mapHover = true);
+  map.onpointerleave = () => (state.mapHover = false);
 
   // ホイールの連続操作は1回の編集として記録する
   document.addEventListener(
@@ -83,7 +173,16 @@ export function bindMap() {
   map.addEventListener(
     'wheel',
     (e) => {
-      if (state.selected < 0 || state.exporting) return;
+      if (!ready() || state.exporting) return;
+      // ⌘/Ctrl＋ホイール（トラックパッドのピンチを含む）：表示の拡大・縮小
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const c = canvasPoint(e);
+        zoomView(state.mapView.z * Math.exp(-e.deltaY * 0.0025), c.x, c.y);
+        return;
+      }
+      // ホイール：選んでいる地点の拡大率
+      if (state.selected < 0) return;
       e.preventDefault();
       if (historyGroupKey() !== 'wheel') historyBegin('wheel');
       clearTimeout(wheelTimer);
@@ -99,6 +198,12 @@ export function bindMap() {
     if (key && key !== 'wheel') historyEnd();
   });
   window.addEventListener('pointercancel', historyEnd);
+
+  // 表示の拡大・縮小ボタン
+  $('mapZoomIn').onclick = () => zoomView(VIEW_STEPS.find((z) => z > state.mapView.z + 1e-6) ?? VIEW_MAX);
+  $('mapZoomOut').onclick = () =>
+    zoomView([...VIEW_STEPS].reverse().find((z) => z < state.mapView.z - 1e-6) ?? VIEW_MIN);
+  $('mapFit').onclick = fitView;
 
   for (const k of ['add', 'move'])
     $(k + 'Mode').onclick = () => {
