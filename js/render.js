@@ -186,15 +186,26 @@ export function mapDraw(p = state.points[state.selected]) {
     const a = cameraOf(q),
       x = r.x + a.x * r.w,
       y = r.y + a.y * r.h;
+    const rad = (i === selected ? 14 : 13) * k;
+    // 絵の上でも読めるよう、白い縁と影を付ける
+    mc.save();
+    mc.shadowColor = 'rgba(0,0,0,0.35)';
+    mc.shadowBlur = 6 * k;
+    mc.shadowOffsetY = 1 * k;
     mc.beginPath();
-    mc.arc(x, y, (i === selected ? 12 : 11) * k, 0, 2 * Math.PI);
+    mc.arc(x, y, rad + 3 * k, 0, 2 * Math.PI);
+    mc.fillStyle = c.surface;
+    mc.fill();
+    mc.restore();
+    mc.beginPath();
+    mc.arc(x, y, rad, 0, 2 * Math.PI);
     mc.fillStyle = i === selected ? c.keyframe : c.surface;
     mc.fill();
-    mc.lineWidth = 2 * k;
+    mc.lineWidth = 2.5 * k;
     mc.strokeStyle = c.keyframe;
     mc.stroke();
     mc.fillStyle = i === selected ? c.surface : c.keyframe;
-    mc.font = `bold ${12 * k}px ${c.font}`;
+    mc.font = `bold ${14 * k}px ${c.font}`;
     mc.textAlign = 'center';
     mc.textBaseline = 'middle';
     mc.fillText(i + 1, x, y);
