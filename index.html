@@ -104,6 +104,13 @@
       <symbol id="n-whole" viewBox="0 0 24 24">
         <ellipse cx="12" cy="13" rx="5" ry="3.4" />
       </symbol>
+      <symbol id="i-zoomout" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="M8 11h6M16 16l4.5 4.5" />
+      </symbol>
+      <symbol id="i-shrink" viewBox="0 0 24 24">
+        <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+      </symbol>
       <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
       <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
     </svg>
@@ -176,148 +183,147 @@
         </p>
       </section>
 
-      <!-- 中央：プレビュー -->
-      <section class="panel preview-panel" aria-labelledby="previewTitle">
-        <div class="panel-head"><h2 id="previewTitle">プレビュー</h2></div>
-        <div class="stage stage-video"><canvas id="preview" width="1280" height="720"></canvas></div>
-        <div class="transport">
-          <button id="rewind" class="icon-btn" title="先頭に戻る" aria-label="先頭に戻る">
-            <svg><use href="#i-rewind" /></svg>
-          </button>
-          <button id="play" class="play-btn" title="再生・一時停止（Space）" aria-label="再生">
-            <svg><use href="#i-play" /></svg>
-          </button>
-          <button id="stop" class="icon-btn" title="停止して先頭へ" aria-label="停止">
-            <svg><use href="#i-stop" /></svg>
-          </button>
-          <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="再生位置" />
-          <span id="clock" class="timecode">0.00 / 0.00 秒</span>
-        </div>
-      </section>
-
-      <!-- 右：設定 -->
-      <aside class="panel inspector" aria-label="設定">
-        <div class="tabs" role="tablist">
-          <button role="tab" id="tabPoint" aria-controls="panePoint" aria-selected="true">地点</button>
-          <button role="tab" id="tabAudio" aria-controls="paneAudio" aria-selected="false" tabindex="-1">BGM</button>
-        </div>
-
-        <div id="panePoint" role="tabpanel" aria-labelledby="tabPoint" class="pane">
-          <div class="pane-head">
-            <span id="pointTitle" class="badge">地点を選択</span>
-            <div class="btn-row">
-              <button id="up" class="icon-btn" title="前の地点とカメラの中身を入れ替え" aria-label="順序を前へ">
-                <svg><use href="#i-left" /></svg>
-              </button>
-              <button id="down" class="icon-btn" title="次の地点とカメラの中身を入れ替え" aria-label="順序を後ろへ">
-                <svg><use href="#i-right" /></svg>
-              </button>
-              <button id="duplicate" class="icon-btn" title="地点を複製" aria-label="地点を複製">
-                <svg><use href="#i-copy" /></svg>
-              </button>
-              <button id="fit" class="icon-btn" title="選択地点を全景に戻す" aria-label="選択地点を全景に戻す">
-                <svg><use href="#i-fit" /></svg>
-              </button>
-              <button id="remove" class="icon-btn danger-text" title="地点を削除" aria-label="地点を削除">
-                <svg><use href="#i-trash" /></svg>
-              </button>
-            </div>
+      <!-- 中央：地点の設定 -->
+      <section id="panePoint" class="panel pane point-panel" aria-labelledby="pointPaneTitle">
+        <div class="panel-head"><h2 id="pointPaneTitle">地点</h2></div>
+        <div class="pane-head">
+          <span id="pointTitle" class="badge">地点を選択</span>
+          <div class="btn-row">
+            <button id="up" class="icon-btn" title="前の地点とカメラの中身を入れ替え" aria-label="順序を前へ">
+              <svg><use href="#i-left" /></svg>
+            </button>
+            <button id="down" class="icon-btn" title="次の地点とカメラの中身を入れ替え" aria-label="順序を後ろへ">
+              <svg><use href="#i-right" /></svg>
+            </button>
+            <button id="duplicate" class="icon-btn" title="地点を複製" aria-label="地点を複製">
+              <svg><use href="#i-copy" /></svg>
+            </button>
+            <button id="fit" class="icon-btn" title="選択地点を全景に戻す" aria-label="選択地点を全景に戻す">
+              <svg><use href="#i-zoomout" /></svg>
+            </button>
+            <button id="remove" class="icon-btn danger-text" title="地点を削除" aria-label="地点を削除">
+              <svg><use href="#i-trash" /></svg>
+            </button>
           </div>
+        </div>
 
-          <fieldset>
-            <legend>カメラ</legend>
-            <label class="field">
-              <span>拡大率 <small>100% = 画像全体</small></span>
-              <span class="range"
-                ><input type="range" id="zoom" min="100" max="1000" step="5" value="100" aria-label="拡大率" /><span
-                  class="num"
-                  ><input
-                    type="number"
-                    id="zoomN"
-                    min="100"
-                    max="1000"
-                    step="5"
-                    value="100"
-                    aria-label="拡大率（%）"
-                  />%</span
-                ></span
-              >
-            </label>
-            <label class="field">
-              <span>回転 <small>カメラの傾き</small></span>
-              <span class="range"
-                ><input type="range" id="rotation" min="-30" max="30" value="0" aria-label="回転" /><span class="num"
-                  ><input type="number" id="rotationN" min="-30" max="30" value="0" aria-label="回転（°）" />°</span
-                ></span
-              >
-            </label>
-          </fieldset>
-
-          <fieldset>
-            <legend>タイミング <small>変えても他の地点は動きません</small></legend>
-            <div class="grid2">
-              <label class="field"
-                ><span>停止時間（秒）</span><input type="number" id="hold" min="0" max="120" step="0.1" value="0.6"
-              /></label>
-              <label class="field"
-                ><span>次の地点まで（秒）</span
-                ><input type="number" id="travel" min="0" max="3600" step="0.1" value="0.5"
-              /></label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>動き <small>この地点から次の地点まで</small></legend>
-            <label class="field"
-              ><span>移動の緩急</span
-              ><select id="ease">
-                <option value="smooth">スムーズ（加速 → 減速）</option>
-                <option value="linear">一定速度</option>
-                <option value="in">徐々に加速</option>
-                <option value="out">徐々に減速</option>
-                <option value="cut">瞬間切替</option>
-                <option value="snap">急加速・急停止</option>
-              </select></label
-            >
-            <div class="grid2">
-              <label class="field"
-                ><span>ズームの緩急</span
-                ><select id="zoomEase"></select
-              ></label>
-              <label class="field"
-                ><span>回転の緩急</span
-                ><select id="rotationEase"></select
-              ></label>
-            </div>
-            <label class="field">
-              <span>経路のカーブ <small>− 左 / ＋ 右</small></span>
-              <span class="range"
+        <fieldset>
+          <legend>カメラ</legend>
+          <label class="field">
+            <span>拡大率 <small>100% = 画像全体</small></span>
+            <span class="range"
+              ><input type="range" id="zoom" min="100" max="1000" step="5" value="100" aria-label="拡大率" /><span
+                class="num"
                 ><input
-                  type="range"
-                  id="curve"
+                  type="number"
+                  id="zoomN"
+                  min="100"
+                  max="1000"
+                  step="5"
+                  value="100"
+                  aria-label="拡大率（%）"
+                />%</span
+              ></span
+            >
+          </label>
+          <label class="field">
+            <span>回転 <small>カメラの傾き</small></span>
+            <span class="range"
+              ><input type="range" id="rotation" min="-30" max="30" value="0" aria-label="回転" /><span class="num"
+                ><input type="number" id="rotationN" min="-30" max="30" value="0" aria-label="回転（°）" />°</span
+              ></span
+            >
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>タイミング <small>変えても他の地点は動きません</small></legend>
+          <div class="grid2">
+            <label class="field"
+              ><span>停止時間（秒）</span><input type="number" id="hold" min="0" max="120" step="0.1" value="0.6"
+            /></label>
+            <label class="field"
+              ><span>次の地点まで（秒）</span
+              ><input type="number" id="travel" min="0" max="3600" step="0.1" value="0.5"
+            /></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>動き <small>この地点から次の地点まで</small></legend>
+          <label class="field"
+            ><span>移動の緩急</span
+            ><select id="ease">
+              <option value="smooth">スムーズ（加速 → 減速）</option>
+              <option value="linear">一定速度</option>
+              <option value="in">徐々に加速</option>
+              <option value="out">徐々に減速</option>
+              <option value="cut">瞬間切替</option>
+              <option value="snap">急加速・急停止</option>
+            </select></label
+          >
+          <div class="grid2">
+            <label class="field"
+              ><span>ズームの緩急</span
+              ><select id="zoomEase"></select
+            ></label>
+            <label class="field"
+              ><span>回転の緩急</span
+              ><select id="rotationEase"></select
+            ></label>
+          </div>
+          <label class="field">
+            <span>経路のカーブ <small>− 左 / ＋ 右</small></span>
+            <span class="range"
+              ><input type="range" id="curve" min="-100" max="100" step="5" value="0" aria-label="経路のカーブ" /><span
+                class="num"
+                ><input
+                  type="number"
+                  id="curveN"
                   min="-100"
                   max="100"
                   step="5"
                   value="0"
-                  aria-label="経路のカーブ"
-                /><span class="num"
-                  ><input
-                    type="number"
-                    id="curveN"
-                    min="-100"
-                    max="100"
-                    step="5"
-                    value="0"
-                    aria-label="経路のカーブ（値）"
-                /></span>
-              </span>
-            </label>
-          </fieldset>
-        </div>
+                  aria-label="経路のカーブ（値）"
+              /></span>
+            </span>
+          </label>
+        </fieldset>
+      </section>
 
-        <div id="paneAudio" role="tabpanel" aria-labelledby="tabAudio" class="pane" hidden>
+      <!-- 右：小さいプレビュー（全画面にできる）と BGM の設定 -->
+      <div class="side">
+        <section id="previewPanel" class="panel preview-panel" aria-labelledby="previewTitle">
+          <div class="panel-head">
+            <h2 id="previewTitle">プレビュー</h2>
+            <button
+              id="previewFullscreen"
+              class="icon-btn"
+              title="全画面（Esc で戻る）"
+              aria-label="プレビューを全画面にする"
+            >
+              <svg><use href="#i-fit" /></svg>
+            </button>
+          </div>
+          <div class="stage stage-video"><canvas id="preview" width="1280" height="720"></canvas></div>
+          <div class="transport">
+            <button id="rewind" class="icon-btn" title="先頭に戻る" aria-label="先頭に戻る">
+              <svg><use href="#i-rewind" /></svg>
+            </button>
+            <button id="play" class="play-btn" title="再生・一時停止（Space）" aria-label="再生">
+              <svg><use href="#i-play" /></svg>
+            </button>
+            <button id="stop" class="icon-btn" title="停止して先頭へ" aria-label="停止">
+              <svg><use href="#i-stop" /></svg>
+            </button>
+            <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="再生位置" />
+            <span id="clock" class="timecode">0.00 / 0.00 秒</span>
+          </div>
+        </section>
+        <section id="paneAudio" class="panel pane audio-panel" aria-labelledby="audioPaneTitle">
+          <div class="panel-head"><h2 id="audioPaneTitle">BGM</h2></div>
           <fieldset>
-            <legend>BGM</legend>
+            <legend>音源</legend>
             <label class="field">
               <span>音量</span>
               <span class="range"
@@ -354,8 +360,8 @@
               >
             </label>
           </fieldset>
-        </div>
-      </aside>
+        </section>
+      </div>
 
       <!-- 下：タイムライン -->
       <section class="panel timeline" aria-labelledby="timelineTitle">

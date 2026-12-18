@@ -8,7 +8,6 @@ import { bindTimeline } from './ui/timeline.js';
 import { bindFiles, loadDefaultAudio } from './ui/files.js';
 import { bindExport } from './ui/export.js';
 import { bindShortcuts } from './ui/shortcuts.js';
-import { bindTabs } from './ui/tabs.js';
 
 $('undo').onclick = () => historyStep(false);
 $('redo').onclick = () => historyStep(true);
@@ -18,6 +17,5 @@ bindTimeline();
 bindFiles();
 bindExport();
 bindShortcuts();
-bindTabs();
 sync();
 loadDefaultAudio();

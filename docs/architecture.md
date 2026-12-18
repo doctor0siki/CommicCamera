@@ -27,7 +27,6 @@ js/
     files.js          画像の差し替え・プロジェクトの保存と読込・既定 BGM
     export.js         動画の書き出し（ダイアログ）
     shortcuts.js      キーボード操作
-    tabs.js           右の設定パネルのタブ（地点 / BGM）
 tools/
   serve.mjs           開発・テスト用のサーバー（127.0.0.1 のみ）
   build.mjs           配布用の1ファイル版を作る

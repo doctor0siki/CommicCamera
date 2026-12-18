@@ -254,10 +254,10 @@ select:disabled {
 /* ---------- 作業領域 ---------- */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) 300px 300px;
   grid-template-areas:
-    'map preview inspector'
-    'timeline timeline inspector';
+    'map point side'
+    'timeline timeline timeline';
   gap: var(--s3);
   padding: var(--s3);
   max-width: 1920px;
@@ -274,17 +274,15 @@ select:disabled {
 .map-panel {
   grid-area: map;
 }
-.preview-panel {
-  grid-area: preview;
+.point-panel {
+  grid-area: point;
 }
-.inspector {
-  grid-area: inspector;
-  align-self: start;
-  position: sticky;
-  top: 62px;
-  max-height: calc(100vh - 74px);
-  overflow: auto;
-  padding: 0;
+.side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
 }
 .timeline {
   grid-area: timeline;
@@ -401,6 +399,38 @@ select:disabled {
   display: none;
 }
 
+/* プレビューの全画面：映像を画面いっぱいに（16:9 のまま）、操作は下に */
+.preview-panel:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: var(--s4);
+  border-radius: 0;
+  background: var(--video);
+}
+.preview-panel:fullscreen .panel-head h2 {
+  color: #ffffff;
+}
+.preview-panel:fullscreen .stage-video {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.preview-panel:fullscreen .stage-video canvas {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+.preview-panel:fullscreen .transport {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--s2);
+}
+.preview-panel .transport {
+  flex-wrap: wrap;
+}
 .transport {
   display: flex;
   align-items: center;
@@ -437,39 +467,6 @@ select:disabled {
 }
 
 /* ---------- 右の設定 ---------- */
-.tabs {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  gap: var(--s1);
-  padding: var(--s2) var(--s3) 0;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.tabs button {
-  min-height: 38px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-}
-.tabs button[aria-selected='true'] {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
-.tabs button:hover:not(:disabled) {
-  background: transparent;
-  color: var(--text);
-}
-.pane {
-  padding: var(--s3);
-}
-.pane[hidden] {
-  display: none;
-}
 .pane-head {
   display: flex;
   align-items: center;
@@ -898,21 +895,17 @@ progress.show {
 /* ---------- 狭い画面 ---------- */
 @media (max-width: 1280px) {
   .workspace {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 300px;
     grid-template-areas:
-      'map preview'
-      'timeline timeline'
-      'inspector inspector';
-  }
-  .inspector {
-    position: static;
-    max-height: none;
+      'map side'
+      'point side'
+      'timeline timeline';
   }
 }
 @media (max-width: 860px) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'preview' 'map' 'timeline' 'inspector';
+    grid-template-areas: 'side' 'map' 'point' 'timeline';
   }
   .topbar {
     flex-wrap: wrap;

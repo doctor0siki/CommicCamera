@@ -53,6 +53,16 @@ export function bindTimeline() {
   $('play').onclick = play;
   $('rewind').onclick = $('stop').onclick = rewind;
 
+  // プレビューの全画面（Esc でも戻る）
+  $('previewFullscreen').onclick = () =>
+    document.fullscreenElement ? document.exitFullscreen() : $('previewPanel').requestFullscreen();
+  document.addEventListener('fullscreenchange', () => {
+    const on = document.fullscreenElement === $('previewPanel'),
+      b = $('previewFullscreen');
+    b.setAttribute('aria-label', on ? '全画面を終了' : 'プレビューを全画面にする');
+    b.querySelector('use').setAttribute('href', on ? '#i-shrink' : '#i-fit');
+  });
+
   // BGM
   $('openAudio').onclick = () => $('audioFile').click();
   $('audioFile').onchange = async (e) => {
