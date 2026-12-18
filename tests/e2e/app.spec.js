@@ -924,4 +924,55 @@ test.describe('再生中のキーフレーム一覧', () => {
     await page.locator('#play').click();
     await expect(page.locator('#points tr.now')).toHaveCount(0);
   });
+
+  test('再生を止めると、止めた時刻の地点が選ばれる', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    for (const x of [0.2, 0.4, 0.6]) await clickMap(page, x, 0.5);
+    await page.locator('#points tr').nth(0).click();
+    await page.locator('#rewind').click();
+    await page.locator('#play').click();
+    await expect(page.locator('#points tr').nth(1)).toHaveClass(/\bnow\b/, { timeout: 3000 });
+    await page.locator('#play').click();
+    await expect(page.locator('#pointTitle')).toHaveText('地点 2');
+    await expect(page.locator('#points tr').nth(1)).toHaveClass(/\bselected\b/);
+  });
+
+  test('再生中は、今の地点の行が一覧のいちばん上に来る', async ({ app: { page } }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openAudio(page, 30);
+    const points = Array.from({ length: 30 }, (_, i) => ({
+      x: (i % 10) / 10,
+      y: 0.5,
+      z: 350,
+      r: 0,
+      hold: 0.5,
+      travel: 0.5,
+    }));
+    const image = 'data:image/png;base64,' + makePng(320, 180).toString('base64');
+    await page.locator('#projectFile').setInputFiles({
+      name: 'many.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ version: 3, images: [image], points })),
+    });
+    await expect(page.locator('#points tr')).toHaveCount(30);
+    await openAudio(page, 30);
+    // 8.6 秒（地点 9 の途中）から再生する
+    await page.locator('#wave').scrollIntoViewIfNeeded();
+    const box = await page.locator('#wave').boundingBox();
+    await page.mouse.click(box.x + box.width * (8.6 / 30), box.y + box.height / 2);
+    await page.locator('#play').click();
+    await expect(page.locator('#points tr').nth(8)).toHaveClass(/\bnow\b/);
+    const gap = () =>
+      page.locator('.map-panel .tablewrap').evaluate((wrap) => {
+        const tr = wrap.querySelectorAll('tbody tr')[8];
+        // 見出し（いつも一覧の上に貼りつく）のすぐ下
+        return Math.abs(
+          tr.getBoundingClientRect().top -
+            (wrap.getBoundingClientRect().top + wrap.clientTop + wrap.querySelector('thead').offsetHeight),
+        );
+      });
+    await expect.poll(gap).toBeLessThan(2);
+  });
 });
