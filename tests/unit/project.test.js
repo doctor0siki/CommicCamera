@@ -7,9 +7,11 @@ const settings = { bpm: 120, beats: 0.5, quantize: false, metro: false, metroVol
 describe('buildProject / parseProject', () => {
   it('保存した中身をそのまま読み戻せる', () => {
     const points = [point(0.1, 0.2, 300), { ...point(0.5, 0.5, 100), ease: 'cut', curve: -40 }];
-    const saved = buildProject({ imageData: 'data:image/png;base64,AAA', points, firstStart: 1.5, settings });
-    expect(saved).toMatchObject({ version: 2, audio: null });
+    const images = ['data:image/png;base64,AAA', 'data:image/png;base64,BBB'];
+    const saved = buildProject({ images, points, firstStart: 1.5, settings });
+    expect(saved).toMatchObject({ version: 3, images, audio: null });
     const loaded = parseProject(JSON.parse(JSON.stringify(saved)));
+    expect(loaded.images).toEqual(images);
     expect(loaded.points).toEqual(points);
     expect(loaded).toMatchObject({ firstStart: 1.5, ...settings, audio: null });
   });
@@ -59,12 +61,19 @@ describe('buildProject / parseProject', () => {
   });
 
   it.each([
-    ['版が違う', { version: 3, image: 'data:image/png;base64,A', points: [] }],
+    ['版が違う', { version: 4, images: ['data:image/png;base64,A'], points: [] }],
+    ['画像が1枚も無い', { version: 3, images: [], points: [] }],
+    ['画像の一覧に dataURL でないものがある', { version: 3, images: ['data:image/png;base64,A', 'x.png'], points: [] }],
     ['画像が dataURL でない', { version: 2, image: 'https://example.com/a.png', points: [] }],
     ['地点が配列でない', { version: 2, image: 'data:image/png;base64,A', points: {} }],
     ['中身が無い', null],
   ])('%s ものは読み込まない', (_, json) => {
     expect(() => parseProject(json)).toThrow();
+  });
+
+  it('版 1・2 の1枚の画像は、画像の一覧（1枚）として読む', () => {
+    const p = parseProject({ version: 2, image: 'data:image/png;base64,A', points: [] });
+    expect(p.images).toEqual(['data:image/png;base64,A']);
   });
 
   it('BGM の設定を読む', () => {

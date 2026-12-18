@@ -86,3 +86,11 @@ describe('時刻の計算', () => {
     expect(cameraAt([], 0, 1)).toMatchObject(point());
   });
 });
+
+describe('camera：拡大率の基準', () => {
+  it('基準の大きさを渡すと、拡大率はその大きさで決まる（画像を右に足しても見え方が変わらない）', () => {
+    const one = camera(point(0.5, 0.5, 350), W, H);
+    const wide = camera(point(0.25, 0.5, 350), W * 2, H, W, H);
+    expect(wide.scale).toBeCloseTo(one.scale);
+  });
+});

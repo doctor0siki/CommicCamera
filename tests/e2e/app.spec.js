@@ -1,6 +1,7 @@
 // 画面の動きを固めるテスト。id は画面の部品を指すので、変えるときはここも直す
 import { readFile } from 'node:fs/promises';
 import { test, expect, openImage, openAudio, clickMap, rows, startTimes } from './fixtures.js';
+import { makePng } from './media.js';
 
 test.describe('起動', () => {
   test('エラーなく開き、書き出し形式を表示する', async ({ app: { page, errors } }) => {
@@ -673,8 +674,9 @@ test.describe('プロジェクト', () => {
     const file = testInfo.outputPath('project.json');
     await download.saveAs(file);
     const json = JSON.parse(await readFile(file, 'utf8'));
-    expect(json.version).toBe(2);
-    expect(json.image).toMatch(/^data:image\/png;base64,/);
+    expect(json.version).toBe(3);
+    expect(json.images).toHaveLength(1);
+    expect(json.images[0]).toMatch(/^data:image\/png;base64,/);
     expect(json.points).toHaveLength(2);
     expect(json.points[1]).toMatchObject({
       z: 500,
@@ -735,5 +737,74 @@ test.describe('書き出し', () => {
     const path = await download.path();
     expect((await readFile(path)).length).toBeGreaterThan(1000);
     await expect(page.locator('#status')).toHaveText(/^書き出し完了：(MP4|WEBM) \/ 1280 × 720$/);
+  });
+});
+
+test.describe('画像を右へつなぐ', () => {
+  const png = (w, h, name) => ({ name, mimeType: 'image/png', buffer: makePng(w, h) });
+  const addImage = (page, w, h, name) => page.locator('#addImageFile').setInputFiles(png(w, h, name));
+
+  test('画像を右に足すと1枚目の地点は同じ絵の上に残り、2枚目にも地点を置ける', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await clickMap(page, 0.5, 0.5);
+    expect((await rows(page))[0][2]).toBe('50% / 50%');
+    await addImage(page, 320, 180, 'second.png');
+    await expect(page.locator('#mapInfo')).toHaveText('画像 2 枚（全体 640 × 180 px）｜ 1 地点');
+    await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png', 'second.png']);
+    expect((await rows(page))[0][2]).toBe('25% / 50%');
+    // 地図の右半分（2枚目）にも置ける
+    await clickMap(page, 0.75, 0.5);
+    expect((await rows(page))[1][2]).toBe('75% / 50%');
+  });
+
+  test('高さの違う画像は1枚目の高さにそろえてつなぐ', async ({ app: { page } }) => {
+    await openImage(page);
+    await addImage(page, 640, 360, 'tall.png');
+    await expect(page.locator('#mapInfo')).toHaveText('画像 2 枚（全体 640 × 180 px）｜ 0 地点');
+  });
+
+  test('n 枚目を差し替えられる（地点はその絵の同じ所に残る）', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await addImage(page, 320, 180, 'second.png');
+    await clickMap(page, 0.75, 0.5);
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: '画像 2 を差し替え' }).click(),
+    ]);
+    await chooser.setFiles(png(640, 180, 'wide.png'));
+    await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png', 'wide.png']);
+    await expect(page.locator('#mapInfo')).toHaveText('画像 2 枚（全体 960 × 180 px）｜ 1 地点');
+    // 2枚目の真ん中のまま：(320 + 320) / 960
+    expect((await rows(page))[0][2]).toBe('67% / 50%');
+  });
+
+  test('画像を外すと地点はとなりの絵の端へ寄り、Undo で戻せる', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await addImage(page, 320, 180, 'second.png');
+    await clickMap(page, 0.75, 0.5);
+    await page.getByRole('button', { name: '画像 2 を外す' }).click();
+    await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png']);
+    expect((await rows(page))[0][2]).toBe('100% / 50%');
+    await expect(page.getByRole('button', { name: '画像 1 を外す' })).toBeDisabled();
+    await page.locator('#undo').click();
+    await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png', 'second.png']);
+    expect((await rows(page))[0][2]).toBe('75% / 50%');
+  });
+
+  test('2枚つないだプロジェクトを保存して読み戻せる', async ({ app: { page } }, testInfo) => {
+    await openImage(page);
+    await addImage(page, 320, 180, 'second.png');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#saveProject').click()]);
+    const file = testInfo.outputPath('project.json');
+    await download.saveAs(file);
+    const json = JSON.parse(await readFile(file, 'utf8'));
+    expect(json.images).toHaveLength(2);
+    await page.reload();
+    await page.locator('#projectFile').setInputFiles(file);
+    await expect(page.locator('#mapInfo')).toHaveText('画像 2 枚（全体 640 × 180 px）｜ 0 地点');
+    await expect(page.locator('#sheetList li')).toHaveCount(2);
   });
 });
