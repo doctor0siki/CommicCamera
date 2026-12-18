@@ -104,7 +104,7 @@ export function mapDraw(p = state.points[state.selected]) {
   mc.fillRect(0, 0, map.width, map.height);
   if (!ready()) {
     // 案内は canvas の上に重ねたボタン（#mapEmpty）が出す
-    $('mapInfo').textContent = '画像が未設定です。「画像を開く」から開いてください';
+    $('mapInfo').textContent = '画像が未設定です。「漫画の画像を開く」から開いてください';
     return;
   }
   const r = mapRect();

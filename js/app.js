@@ -81,7 +81,6 @@ export function sync() {
   $('mapEmpty').hidden = ready();
   $('addImage').hidden = !ready();
   renderSheetList();
-  $('openImageLabel').textContent = ready() ? '画像を差し替え' : '画像を開く';
   for (const k of [
     'zoom',
     'zoomN',

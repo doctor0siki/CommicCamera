@@ -51,7 +51,7 @@ async function loadImages(list, names, ps) {
   sync();
 }
 
-const IMAGE_LOCKED = ['openImage', 'mapEmpty', 'addImage', 'loadProject', 'export'];
+const IMAGE_LOCKED = ['mapEmpty', 'addImage', 'loadProject', 'export'];
 
 /**
  * 画像の一覧を images に置き換える。map[i] は元の i 枚目が新しく何枚目になるか（-1 = 外した）。
@@ -284,7 +284,7 @@ export async function loadDefaultAudio() {
 }
 
 export function bindFiles() {
-  $('openImage').onclick = $('mapEmpty').onclick = () => {
+  $('mapEmpty').onclick = () => {
     if (!state.exporting && !state.imageReplacing) $('imageFile').click();
   };
   $('imageFile').onchange = async (e) => {

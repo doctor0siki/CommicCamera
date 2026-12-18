@@ -10,7 +10,6 @@ import { saveFile } from './files.js';
 
 /** 書き出し中に触れないようにする操作 */
 const LOCKED = [
-  'openImage',
   'mapEmpty',
   'addImage',
   'loadProject',
