@@ -9,7 +9,7 @@ import {
   swapShots,
   moveShot,
   quantize,
-  snapNew,
+  insertAt,
 } from '../../js/core/timing.js';
 
 /** 開始時刻・停止時間を指定して地点を並べる（移動時間は次の開始時刻から決まる） */
@@ -188,28 +188,73 @@ describe('moveShot：一覧の行のドラッグで並べ替える', () => {
   });
 });
 
-describe('snapNew：追加した地点（最後の地点）だけを、いちばん近い格子に吸い付ける', () => {
-  it('1つ目の地点は開始時刻をいちばん近い格子にする', () => {
-    const pts = [{ ...point(), hold: 0.6, travel: 0.5 }];
-    expect(snapNew(pts, 0.4, 0.5)).toBeCloseTo(0.5);
-    expect(snapNew(pts, 0.2, 0.5)).toBeCloseTo(0);
+describe('insertAt：再生位置 t に地点を入れる（他の地点の開始時刻は動かさない）', () => {
+  const add = () => ({ ...point(), hold: 0.6, travel: 0.5 });
+
+  it('地点が無ければ t を1番の開始時刻にする', () => {
+    const pts = [];
+    const r = insertAt(pts, 0, 2.5, add());
+    expect(r).toMatchObject({ ok: true, index: 0, firstStart: 2.5 });
+    expect(pts).toHaveLength(1);
   });
-  it('2つ目以降は前の地点の移動時間を変えて、いちばん近い格子に置く（他は動かない）', () => {
+  it('最後の地点より後ろなら、最後の地点の移動時間を延ばして t に置く', () => {
+    const s = make([0, 1], [0.6, 0.6]);
+    const r = insertAt(s.points, s.firstStart, 3, add());
+    expect(r).toMatchObject({ ok: true, index: 2 });
+    expect(round(starts(s.points, r.firstStart))).toEqual([0, 1, 3]);
+    expect(s.points[1].hold).toBe(0.6);
+  });
+  it('地点のあいだなら、そのあいだに入れる（前後の地点の開始時刻はそのまま）', () => {
+    const s = make([0, 2], [0.6, 0.6]);
+    const r = insertAt(s.points, s.firstStart, 1, add());
+    expect(r.index).toBe(1);
+    expect(round(starts(s.points, r.firstStart))).toEqual([0, 1, 2]);
+    // 入れた地点は次の地点までに収まるよう停止時間を縮める
+    expect(s.points[1].hold + s.points[1].travel).toBeCloseTo(1);
+  });
+  it('前の地点の停止中に入れると、前の地点の停止時間を縮める', () => {
+    const s = make([0, 2], [1, 0.6]);
+    insertAt(s.points, s.firstStart, 0.4, add());
+    expect(round(starts(s.points, s.firstStart))).toEqual([0, 0.4, 2]);
+    expect(s.points[0]).toMatchObject({ hold: 0.4, travel: 0 });
+  });
+  it('1番より前なら、新しい1番にする', () => {
+    const s = make([2, 3], [0.6, 0.6]);
+    const r = insertAt(s.points, s.firstStart, 0.5, add());
+    expect(r).toMatchObject({ index: 0, firstStart: 0.5 });
+    expect(round(starts(s.points, r.firstStart))).toEqual([0.5, 2, 3]);
+  });
+  it('t に地点があり、それが最後なら、いつもどおり後ろに足す（停止＋移動のあと）', () => {
     const s = make([0, 1.1], [0.6, 0.6]);
-    const fs = snapNew(s.points, s.firstStart, 0.5);
-    expect(fs).toBe(0);
-    expect(round(starts(s.points, fs))).toEqual([0, 1]);
-    expect(s.points[0].hold).toBe(0.6);
+    const r = insertAt(s.points, s.firstStart, 1.1, add());
+    expect(r.index).toBe(2);
+    expect(round(starts(s.points, r.firstStart))).toEqual([0, 1.1, 2.2]);
   });
-  it('前の地点の停止中には入らない（次の格子へ送る）', () => {
+  it('t に地点があり、途中なら、次の地点との移動区間の真ん中に入れる', () => {
+    const s = make([0, 2], [0.6, 0.6]);
+    const r = insertAt(s.points, s.firstStart, 0, add());
+    expect(r.index).toBe(1);
+    expect(round(starts(s.points, r.firstStart))).toEqual([0, 1.3, 2]);
+  });
+  it('格子を渡すと、t をいちばん近い格子に吸い付ける', () => {
+    const s = make([0, 2], [0.6, 0.6]);
+    insertAt(s.points, s.firstStart, 1.2, add(), 0.5);
+    expect(round(starts(s.points, s.firstStart))).toEqual([0, 1, 2]);
+  });
+  it('格子つきで最後に足すときは、前の地点の停止中に入らない格子へ置く', () => {
     const s = make([0, 1.2], [1.2, 0.6]);
-    const fs = snapNew(s.points, s.firstStart, 1);
-    expect(round(starts(s.points, fs))).toEqual([0, 2]);
+    const r = insertAt(s.points, s.firstStart, 1.2, add(), 1);
+    expect(round(starts(s.points, r.firstStart))).toEqual([0, 1.2, 2]);
   });
-  it('8分音符（半拍）の細かさでも吸い付く', () => {
-    const beat = 60 / 180;
-    const s = make([0, 1.1], [0.6, 0.6]);
-    snapNew(s.points, s.firstStart, beat / 2);
-    expect(round(starts(s.points, s.firstStart))).toEqual([0, 1.167]);
+  it('1番の地点も格子に吸い付ける', () => {
+    const pts = [];
+    expect(insertAt(pts, 0, 0.4, add(), 0.5).firstStart).toBeCloseTo(0.5);
+  });
+  it('入れる場所が無い（同じ時刻に2つの地点が重なる）ときは入れない', () => {
+    const s = make([0, 0.6], [0.6, 0.6]);
+    s.points[0].travel = 0;
+    const r = insertAt(s.points, s.firstStart, 0, add());
+    expect(r.ok).toBe(false);
+    expect(s.points).toHaveLength(2);
   });
 });

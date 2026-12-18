@@ -809,3 +809,49 @@ test.describe('画像を右へつなぐ', () => {
     await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png', 'second.png']);
   });
 });
+
+test.describe('再生位置に地点を入れる', () => {
+  async function seekWave(page, fx) {
+    await page.locator('#wave').scrollIntoViewIfNeeded();
+    const box = await page.locator('#wave').boundingBox();
+    await page.mouse.click(box.x + box.width * fx, box.y + box.height / 2);
+  }
+
+  test('波形で再生位置を決めて画像をクリックすると、その時刻に地点が入る', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await seekWave(page, 0.75);
+    await expect(page.locator('#clock')).toHaveText('3.00 / 4.00 秒');
+    await clickMap(page, 0.3, 0.5);
+    expect(await startTimes(page)).toEqual(['3.00 s']);
+    await seekWave(page, 0.25);
+    await clickMap(page, 0.6, 0.5);
+    // 1番より前なので新しい1番になり、もとの地点の時刻は動かない
+    expect(await startTimes(page)).toEqual(['1.00 s', '3.00 s']);
+    await expect(page.locator('#pointTitle')).toHaveText('地点 1');
+  });
+
+  test('地点のあいだに再生位置を置くと、そのあいだに入る', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await clickMap(page, 0.2, 0.5);
+    await clickMap(page, 0.4, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    await seekWave(page, 0.25);
+    await clickMap(page, 0.8, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s', '1.10 s', '2.20 s']);
+    await expect(page.locator('#pointTitle')).toHaveText('地点 2');
+  });
+
+  test('クオンタイズが ON なら、再生位置のいちばん近い格子に入る', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    await openImage(page);
+    await seekWave(page, 0.3);
+    await clickMap(page, 0.5, 0.5);
+    // 1.20 秒 → 4分音符（0.5 秒）の格子で 1.00 秒
+    expect(await startTimes(page)).toEqual(['1.00 s']);
+  });
+});
