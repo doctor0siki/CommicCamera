@@ -2,7 +2,7 @@
 import { $ } from './dom.js';
 import { state, audio } from './state.js';
 import { W, H } from './core/camera.js';
-import { ready, cameraOf, transitionOf, startTimeOf, total, bpmValue } from './app.js';
+import { ready, sheet, cameraOf, transitionOf, startTimeOf, total, bpmValue } from './app.js';
 import { offset } from './audio.js';
 
 export const map = $('map');
@@ -40,6 +40,15 @@ function alpha(hex, a) {
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+/** つないだ絵を、左上 (x, y)・1画素あたり k の大きさで描く */
+function drawSheet(ctx, x, y, k) {
+  const s = sheet();
+  state.images.forEach(({ img }, i) => {
+    const part = s.parts[i];
+    ctx.drawImage(img, x + part.x * k, y, part.w * k, s.height * k);
+  });
+}
+
 /** canvas c に、カメラ p で映した画像を描く */
 export function drawFrame(c, p) {
   const ctx = c.getContext('2d');
@@ -47,24 +56,25 @@ export function drawFrame(c, p) {
   ctx.fillStyle = theme().video;
   ctx.fillRect(0, 0, c.width, c.height);
   if (!ready() || !p) return;
-  const { img } = state;
   const a = cameraOf(p),
-    s = (a.scale * c.width) / W;
+    s = (a.scale * c.width) / W,
+    sh = sheet();
   ctx.save();
   ctx.translate(c.width / 2, c.height / 2);
   ctx.rotate(a.rad);
   ctx.scale(s, s);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, -a.x * img.naturalWidth, -a.y * img.naturalHeight);
+  drawSheet(ctx, -a.x * sh.width, -a.y * sh.height, 1);
   ctx.restore();
 }
 
 /** 地図の中で画像が描かれる範囲（表示の拡大・移動を含む。canvas の画素） */
 export function mapRect() {
-  const { img, mapView: v } = state;
-  const s = Math.min(map.width / img.naturalWidth, map.height / img.naturalHeight),
-    w = img.naturalWidth * s,
-    h = img.naturalHeight * s;
+  const { mapView: v } = state,
+    sh = sheet();
+  const s = Math.min(map.width / sh.width, map.height / sh.height),
+    w = sh.width * s,
+    h = sh.height * s;
   return { x: ((map.width - w) / 2) * v.z + v.x, y: ((map.height - h) / 2) * v.z + v.y, w: w * v.z, h: h * v.z };
 }
 
@@ -82,13 +92,13 @@ export function rotateHandle() {
     a = cameraOf(p),
     cx = r.x + a.x * r.w,
     cy = r.y + a.y * r.h,
-    d = ((H / a.scale / state.img.naturalHeight) * r.h) / 2 + 22 * k;
+    d = ((H / a.scale / sheet().height) * r.h) / 2 + 22 * k;
   return { cx, cy, x: cx - d * Math.sin(a.rad), y: cy - d * Math.cos(a.rad), k };
 }
 
 /** 地図：画像・経路・映る範囲（青い枠）・地点の番号を描く */
 export function mapDraw(p = state.points[state.selected]) {
-  const { img, points, selected } = state;
+  const { points, selected } = state;
   const c = theme();
   mc.fillStyle = c.map;
   mc.fillRect(0, 0, map.width, map.height);
@@ -100,7 +110,8 @@ export function mapDraw(p = state.points[state.selected]) {
   const r = mapRect();
   // canvas は縮めて表示されるので、線や番号は表示の大きさに合わせて太らせる
   const k = mapScale();
-  mc.drawImage(img, r.x, r.y, r.w, r.h);
+  const sh = sheet();
+  drawSheet(mc, r.x, r.y, r.w / sh.width);
   // 経路と枠が見えるよう、画像を少しだけ白く寄せる
   mc.fillStyle = alpha(c.surface, 0.25);
   mc.fillRect(r.x, r.y, r.w, r.h);
@@ -137,8 +148,8 @@ export function mapDraw(p = state.points[state.selected]) {
     const a = cameraOf(p),
       x = r.x + a.x * r.w,
       y = r.y + a.y * r.h,
-      vw = (W / a.scale / img.naturalWidth) * r.w,
-      vh = (H / a.scale / img.naturalHeight) * r.h;
+      vw = (W / a.scale / sh.width) * r.w,
+      vh = (H / a.scale / sh.height) * r.h;
     mc.save();
     mc.translate(x, y);
     mc.rotate(-a.rad);
@@ -154,7 +165,7 @@ export function mapDraw(p = state.points[state.selected]) {
   const handle = p === points[selected] ? rotateHandle() : null;
   if (handle) {
     const a = cameraOf(p),
-      top = ((H / a.scale / img.naturalHeight) * r.h) / 2;
+      top = ((H / a.scale / sh.height) * r.h) / 2;
     mc.save();
     mc.strokeStyle = c.accent;
     mc.lineWidth = 2 * k;
@@ -188,7 +199,12 @@ export function mapDraw(p = state.points[state.selected]) {
     mc.textBaseline = 'middle';
     mc.fillText(i + 1, x, y);
   });
-  $('mapInfo').textContent = `元画像 ${img.naturalWidth} × ${img.naturalHeight} px ｜ ${points.length} 地点`;
+  const n = state.images.length,
+    first = state.images[0].img;
+  $('mapInfo').textContent =
+    n === 1
+      ? `元画像 ${first.naturalWidth} × ${first.naturalHeight} px ｜ ${points.length} 地点`
+      : `画像 ${n} 枚（全体 ${Math.round(sh.width)} × ${Math.round(sh.height)} px）｜ ${points.length} 地点`;
 }
 
 /** 波形タイムライン：波形・拍線・目盛り・地点の開始時刻・再生位置を描く */

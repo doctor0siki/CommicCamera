@@ -176,6 +176,20 @@
             <span><b>漫画の画像を開く</b><small>クリックしてファイルを選びます</small></span>
           </button>
         </div>
+        <div class="sheet-bar">
+          <ul id="sheetList" class="sheet-list" aria-label="つないだ画像（左から順）" hidden></ul>
+          <button
+            id="addImage"
+            class="btn"
+            type="button"
+            title="いちばん右に画像をつなぐ（高さは1枚目にそろえる）"
+            hidden
+          >
+            <svg><use href="#i-plus" /></svg>右に画像を足す
+          </button>
+          <input type="file" id="addImageFile" accept="image/*" hidden />
+          <input type="file" id="replaceImageFile" accept="image/*" hidden />
+        </div>
         <p id="mapInfo" class="hint"></p>
         <p class="hint">
           クリックで地点を追加・番号をドラッグで移動・枠の上の丸をドラッグで回転（Shift で 5° 刻み）・ホイールで拡大率。
@@ -210,7 +224,7 @@
         <fieldset>
           <legend>カメラ</legend>
           <label class="field">
-            <span>拡大率 <small>100% = 画像全体</small></span>
+            <span>拡大率 <small>100% = 1枚目の画像全体</small></span>
             <span class="range"
               ><input type="range" id="zoom" min="100" max="1000" step="5" value="100" aria-label="拡大率" /><span
                 class="num"

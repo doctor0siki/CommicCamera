@@ -16,6 +16,7 @@ js/
   history.js          Undo / Redo
   core/               DOM に触れない計算（単体テストの対象）
     camera.js         地点・緩急・補間・カメラ・時刻
+    sheet.js          画像を右へつないだ絵の大きさ・地点の付け替え
     project.js        プロジェクトファイルの作成と読み込み
     formats.js        書き出し形式
     peaks.js          波形の最大値

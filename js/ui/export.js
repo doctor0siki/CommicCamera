@@ -12,6 +12,7 @@ import { saveFile } from './files.js';
 const LOCKED = [
   'openImage',
   'mapEmpty',
+  'addImage',
   'loadProject',
   'saveProject',
   'addMode',

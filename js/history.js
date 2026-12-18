@@ -12,20 +12,19 @@ let last = null,
   loading = false;
 
 function snapshot() {
-  const { points, firstStart, selected, img, imageData } = state;
+  const { points, firstStart, selected, images } = state;
   return {
     points: points.map((p) => ({ ...p })),
     firstStart,
     selected,
-    img,
-    imageData,
+    images,
     bpm: bpmValue(),
     grid: state.grid,
     quantize: $('quantize').checked,
   };
 }
 const signature = (s) => JSON.stringify([s.points, s.firstStart, s.bpm, s.grid, s.quantize]);
-const same = (a, b) => a && b && a.img === b.img && signature(a) === signature(b);
+const same = (a, b) => a && b && a.images === b.images && signature(a) === signature(b);
 
 export function historyButtons() {
   const busy = state.exporting || state.imageReplacing || loading;
@@ -89,8 +88,7 @@ export function historyStep(redo = false) {
     state.points = target.points.map((p) => ({ ...p }));
     state.firstStart = target.firstStart;
     state.selected = target.selected;
-    state.img = target.img;
-    state.imageData = target.imageData;
+    state.images = target.images;
     $('bpm').value = target.bpm;
     state.grid = target.grid;
     $('quantize').checked = target.quantize;

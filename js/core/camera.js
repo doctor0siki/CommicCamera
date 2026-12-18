@@ -72,10 +72,10 @@ export function transition(p, q, t, aspect = A) {
 
 /**
  * 画像（iw × ih）を地点 p で映すときの中心・倍率・回転。
- * 画像の外が映らないよう、中心を画像の内側に収める
+ * 拡大率 100% は bw × bh（既定は画像全体。画像をつないだときは1枚目）がちょうど映る大きさ
  */
-export function camera(p, iw, ih) {
-  const scale = (Math.min(W / iw, H / ih) * p.z) / 100;
+export function camera(p, iw, ih, bw = iw, bh = ih) {
+  const scale = (Math.min(W / bw, H / bh) * p.z) / 100;
   const rad = (p.r * Math.PI) / 180;
   // 中心は置いた位置のまま（画像の中 0〜1 にだけ収める）。枠は画像の外へはみ出してよく、はみ出した所は黒く映る
   return { x: clamp(p.x, 0, 1), y: clamp(p.y, 0, 1), scale, rad };

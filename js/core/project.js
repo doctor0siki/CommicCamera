@@ -2,13 +2,13 @@
 import { clamp, val } from './util.js';
 import { easeNames } from './camera.js';
 
-export const PROJECT_VERSION = 2;
+export const PROJECT_VERSION = 3;
 
 /** 保存する中身を作る */
-export function buildProject({ imageData, points, firstStart, settings, audio }) {
+export function buildProject({ images, points, firstStart, settings, audio }) {
   return {
     version: PROJECT_VERSION,
-    image: imageData,
+    images,
     points,
     firstStart,
     bpm: settings.bpm,
@@ -25,13 +25,10 @@ export function buildProject({ imageData, points, firstStart, settings, audio })
  * 形が違えば例外を投げる
  */
 export function parseProject(p) {
-  if (
-    !p ||
-    ![1, 2].includes(p.version) ||
-    typeof p.image !== 'string' ||
-    !p.image.startsWith('data:image/') ||
-    !Array.isArray(p.points)
-  )
+  const isImage = (d) => typeof d === 'string' && d.startsWith('data:image/');
+  // 版 1・2 は画像が1枚（image）。版 3 から画像の一覧（images）
+  const images = p && (p.version === 3 ? p.images : [1, 2].includes(p.version) ? [p.image] : null);
+  if (!Array.isArray(images) || !images.length || !images.every(isImage) || !Array.isArray(p.points))
     throw new Error('invalid project');
   const points = p.points.map((q) => ({
     x: clamp(val(q.x, 0.5), 0, 1),
@@ -46,7 +43,7 @@ export function parseProject(p) {
     curve: clamp(val(q.curve), -100, 100),
   }));
   return {
-    image: p.image,
+    images: [...images],
     points,
     firstStart: clamp(val(p.firstStart), 0, 3600),
     bpm: clamp(val(p.bpm, 120), 20, 400),

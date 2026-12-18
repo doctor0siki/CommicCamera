@@ -3,25 +3,43 @@ import { $, setStatus } from './dom.js';
 import { state, audio } from './state.js';
 import { clamp, val } from './core/util.js';
 import { A, point, camera, transition, cameraAt, startTime, cameraTotal } from './core/camera.js';
+import { layoutSheet } from './core/sheet.js';
 import { drawFrame, mapDraw, waveDraw, preview } from './render.js';
 import { audioContext, offset, startAudio, stopAudio, audioRefresh } from './audio.js';
 import { metroStart, metroStop } from './metronome.js';
 import { historyCapture } from './history.js';
 import { renderTable } from './ui/keyframes.js';
 import { beatRefresh } from './ui/timeline.js';
+import { renderSheetList } from './ui/files.js';
 
 /** 画像を読み込み済みか */
 export function ready() {
-  return state.img.complete && state.img.naturalWidth > 0;
+  return state.images.length > 0 && state.images.every(({ img }) => img.complete && img.naturalWidth > 0);
 }
 
-/** 画像の縦横比（画像が無ければ出力の縦横比） */
+let sheetFor = null,
+  sheetLayout = null;
+/** 画像をつないだ絵の大きさと各画像の位置（画素は1枚目の高さが基準） */
+export function sheet() {
+  if (sheetFor !== state.images) {
+    sheetFor = state.images;
+    sheetLayout = ready()
+      ? layoutSheet(state.images.map(({ img }) => ({ w: img.naturalWidth, h: img.naturalHeight })))
+      : null;
+  }
+  return sheetLayout;
+}
+
+/** つないだ絵の縦横比（画像が無ければ出力の縦横比） */
 export function aspect() {
-  return ready() ? state.img.naturalWidth / state.img.naturalHeight : A;
+  return ready() ? sheet().width / sheet().height : A;
 }
 
-/** 今の画像で地点 p を映すときのカメラ */
-export const cameraOf = (p) => camera(p, state.img.naturalWidth, state.img.naturalHeight);
+/** 今の画像で地点 p を映すときのカメラ（拡大率 100% = 1枚目がちょうど映る） */
+export const cameraOf = (p) => {
+  const s = sheet();
+  return camera(p, s.width, s.height, s.parts[0].w, s.height);
+};
 export const transitionOf = (p, q, t) => transition(p, q, t, aspect());
 /** 時刻 t（秒）のカメラ */
 export const at = (t) => cameraAt(state.points, state.firstStart, t, aspect());
@@ -61,6 +79,8 @@ export function sync() {
   const p = points[selected];
   $('pointTitle').textContent = p ? `地点 ${selected + 1}` : '地点を選択';
   $('mapEmpty').hidden = ready();
+  $('addImage').hidden = !ready();
+  renderSheetList();
   $('openImageLabel').textContent = ready() ? '画像を差し替え' : '画像を開く';
   for (const k of [
     'zoom',
