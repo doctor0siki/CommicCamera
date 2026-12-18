@@ -738,6 +738,16 @@ tbody td:last-child {
 tr.selected td:last-child {
   background: var(--keyframe-soft);
 }
+/* 再生中、今映っている地点の行 */
+tr.now,
+tr.now:hover,
+tr.now td:last-child {
+  background: color-mix(in srgb, var(--keyframe) 30%, var(--surface));
+}
+tr.now td:first-child {
+  box-shadow: inset 4px 0 0 var(--keyframe);
+  font-weight: 700;
+}
 td.cell-editable {
   cursor: text;
 }

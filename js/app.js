@@ -8,7 +8,7 @@ import { drawFrame, mapDraw, waveDraw, preview } from './render.js';
 import { audioContext, offset, startAudio, stopAudio, audioRefresh } from './audio.js';
 import { metroStart, metroStop } from './metronome.js';
 import { historyCapture } from './history.js';
-import { renderTable } from './ui/keyframes.js';
+import { renderTable, markPlayingRow } from './ui/keyframes.js';
 import { beatRefresh } from './ui/timeline.js';
 import { renderSheetList } from './ui/files.js';
 
@@ -130,6 +130,7 @@ export function pause() {
   cancelAnimationFrame(state.raf);
   stopAudio();
   playButton(false);
+  markPlayingRow(null);
 }
 
 /** 再生ボタンの見た目を、再生中なら「一時停止」にする */
@@ -199,6 +200,7 @@ export async function play() {
       const p = at(t);
       drawFrame(preview, p);
       mapDraw(p);
+      markPlayingRow(t);
       if (t >= total()) pause();
       else state.raf = requestAnimationFrame(tick);
     };

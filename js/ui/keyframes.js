@@ -12,6 +12,28 @@ const EDITABLE = { 1: 'start', 2: 'xy', 3: 'z', 4: 'r', 5: 'hold', 6: 'travel', 
 
 let lastTable = '';
 
+/**
+ * 再生中、時刻 t に映っている地点（開始時刻が t 以前でいちばん後ろの地点）の行をオレンジにする。
+ * t が null なら消す。行が一覧の外に出たら、一覧をスクロールして見せる
+ */
+export function markPlayingRow(t) {
+  const rows = [...$('points').children];
+  let now = -1;
+  if (t !== null) for (let i = 0; i < state.points.length && startTimeOf(i) <= t + 1e-6; i++) now = i;
+  rows.forEach((tr, i) => {
+    const on = i === now;
+    if (tr.classList.contains('now') === on) return;
+    tr.classList.toggle('now', on);
+    if (!on) return;
+    const wrap = tr.closest('.tablewrap'),
+      head = wrap?.querySelector('thead')?.offsetHeight || 0;
+    if (!wrap) return;
+    if (tr.offsetTop - head < wrap.scrollTop) wrap.scrollTop = tr.offsetTop - head;
+    else if (tr.offsetTop + tr.offsetHeight > wrap.scrollTop + wrap.clientHeight)
+      wrap.scrollTop = tr.offsetTop + tr.offsetHeight - wrap.clientHeight;
+  });
+}
+
 /** 一覧を描き直す */
 export function renderTable() {
   const { points, selected, exporting } = state;
