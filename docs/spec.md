@@ -115,7 +115,7 @@
     }
   ],
   "firstStart": 0,
-  "bpm": 180,
+  "bpm": 120,
   "beats": 1,
   "quantize": true,
   "metro": true,

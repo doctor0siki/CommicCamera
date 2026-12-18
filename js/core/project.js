@@ -49,7 +49,7 @@ export function parseProject(p) {
     image: p.image,
     points,
     firstStart: clamp(val(p.firstStart), 0, 3600),
-    bpm: clamp(val(p.bpm, 180), 20, 400),
+    bpm: clamp(val(p.bpm, 120), 20, 400),
     // クオンタイズの細かさ（拍の数）。古いファイルの「地点間隔」もそのまま細かさとして読む
     beats: [0.5, 1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
     // 古いファイルの「拍の間隔で追加」（autoBeat）は、クオンタイズの ON / OFF として読む

@@ -37,7 +37,7 @@ export function total() {
 }
 
 export function bpmValue() {
-  return clamp(val($('bpm').value, 180) || 180, 20, 400);
+  return clamp(val($('bpm').value, 120) || 120, 20, 400);
 }
 
 /** クオンタイズの格子の間隔（秒） */
