@@ -13,6 +13,11 @@ export default [
     languageOptions: { globals: globals.node },
   },
   {
+    // E2E は page.evaluate() の中でブラウザのコードを書く
+    files: ['tests/e2e/**/*.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     rules: {
       'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },

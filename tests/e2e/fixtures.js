@@ -8,8 +8,15 @@ export const test = base.extend({
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    // 外部（別のオリジン）への通信を集める。data: / blob: と同じオリジンだけが許される
+    const external = [];
+    page.on('request', (r) => {
+      const u = new URL(r.url());
+      if (u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'file:') return;
+      if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') external.push(r.url());
+    });
     await page.goto(appPath);
-    await use({ page, errors });
+    await use({ page, errors, external });
   },
 });
 export { expect };

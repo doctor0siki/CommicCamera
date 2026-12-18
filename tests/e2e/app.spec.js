@@ -1,4 +1,4 @@
-// 今の動き（v1.9）を固めるテスト。リファクタリングの前後で同じ結果になることを確かめる
+// 画面の動きを固めるテスト。id は画面の部品を指すので、変えるときはここも直す
 import { readFile } from 'node:fs/promises';
 import { test, expect, openImage, openAudio, clickMap, rows, startTimes } from './fixtures.js';
 
@@ -11,7 +11,9 @@ test.describe('起動', () => {
   });
 
   test('画像が無いときは開くよう案内し、地点の設定は押せない', async ({ app: { page } }) => {
-    await expect(page.locator('#mapInfo')).toHaveText('画像が未設定です。「画像を差し替え」から開いてください');
+    await expect(page.locator('#mapInfo')).toHaveText('画像が未設定です。「画像を開く」から開いてください');
+    await expect(page.locator('#mapEmpty')).toBeVisible();
+    await expect(page.locator('#openImage')).toHaveText('画像を開く');
     await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
     await expect(page.locator('#zoom')).toBeDisabled();
     await expect(page.locator('#beatInfo')).toHaveText('0.333 秒 / 地点');
@@ -24,6 +26,64 @@ test.describe('起動', () => {
 
   test('作品固有の名前が画面に残っていない', async ({ app: { page } }) => {
     await expect(page.locator('body')).not.toContainText(/tenno/i);
+  });
+
+  test('外部へ通信しない（CSP で外部の読み込みを止めている）', async ({ app: { page, errors, external } }) => {
+    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
+    await openImage(page);
+    const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).not.toContain('unsafe-inline');
+    // ここまでの操作で外部への通信は無い
+    expect(external).toEqual([]);
+    // 外部の画像を読もうとすると CSP が止める
+    const violated = await page.evaluate(
+      () =>
+        new Promise((ok) => {
+          document.addEventListener('securitypolicyviolation', (e) => ok(e.blockedURI), { once: true });
+          const i = new Image();
+          i.src = 'https://example.com/x.png';
+          setTimeout(() => ok(null), 3000);
+        }),
+    );
+    expect(violated).toContain('example.com');
+    expect(errors.filter((e) => !e.includes('example.com'))).toEqual([]);
+  });
+});
+
+test.describe('画面の部品', () => {
+  test('右の設定はタブで「地点」と「BGM」を切り替える', async ({ app: { page } }) => {
+    await expect(page.locator('#panePoint')).toBeVisible();
+    await expect(page.locator('#paneAudio')).toBeHidden();
+    await page.locator('#tabAudio').click();
+    await expect(page.locator('#tabAudio')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#paneAudio')).toBeVisible();
+    await expect(page.locator('#panePoint')).toBeHidden();
+    await page.locator('#tabPoint').click();
+    await expect(page.locator('#panePoint')).toBeVisible();
+  });
+
+  test('地図の案内ボタンから画像を選べ、開くと案内が消えて「差し替え」になる', async ({ app: { page } }) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#mapEmpty').click()]);
+    expect(chooser.isMultiple()).toBe(false);
+    await openImage(page);
+    await expect(page.locator('#mapEmpty')).toBeHidden();
+    await expect(page.locator('#openImage')).toHaveText('画像を差し替え');
+  });
+
+  test('書き出しの設定はダイアログで開き、閉じられる', async ({ app: { page } }) => {
+    await expect(page.locator('#exportDialog')).toBeHidden();
+    await page.locator('#openExport').click();
+    await expect(page.locator('#exportDialog')).toBeVisible();
+    await expect(page.locator('#res')).toBeVisible();
+    await page.locator('#closeExport').click();
+    await expect(page.locator('#exportDialog')).toBeHidden();
+  });
+
+  test('お知らせは数秒で消える', async ({ app: { page } }) => {
+    await openImage(page);
+    await expect(page.locator('#status')).toHaveClass(/show/);
+    await expect(page.locator('#status')).not.toHaveClass(/show/, { timeout: 8000 });
   });
 });
 
@@ -265,24 +325,24 @@ test.describe('BGM', () => {
     await openAudio(page, 2);
     await expect(page.locator('#audioInfo')).toContainText('BGM 2.00 秒');
     await expect(page.locator('#clock')).toHaveText('0.00 / 2.00 秒');
-    await expect(page.locator('#audioPlay')).toBeEnabled();
+    await expect(page.locator('#removeAudio')).toBeEnabled();
   });
 
   test('BGMを外すと未設定に戻る', async ({ app: { page } }) => {
     await openAudio(page, 2);
     await page.locator('#removeAudio').click();
     await expect(page.locator('#audioName')).toHaveText('未設定');
-    await expect(page.locator('#audioPlay')).toBeDisabled();
+    await expect(page.locator('#removeAudio')).toBeDisabled();
   });
 
   test('再生・一時停止（ボタンとスペースキー）', async ({ app: { page } }) => {
     await openAudio(page, 2);
     await page.locator('#play').click();
-    await expect(page.locator('#play')).toHaveText('Ⅱ 一時停止');
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '一時停止');
     await expect(page.locator('#clock')).not.toHaveText(/^0\.00 /);
     await page.locator('h1').click();
     await page.keyboard.press('Space');
-    await expect(page.locator('#play')).toHaveText('▶ 再生');
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
     await page.locator('#rewind').click();
     await expect(page.locator('#clock')).toHaveText('0.00 / 2.00 秒');
   });
@@ -334,6 +394,7 @@ test.describe('プロジェクト', () => {
 test.describe('書き出し', () => {
   test('地点が無いと書き出さない', async ({ app: { page } }) => {
     await openImage(page);
+    await page.locator('#openExport').click();
     await page.locator('#export').click();
     await expect(page.locator('#status')).toHaveText('地点を追加して、停止・移動時間を設定してください');
   });
@@ -353,6 +414,7 @@ test.describe('書き出し', () => {
     await clickMap(page, 0.7, 0.5);
     await page.locator('#hold').fill('0.3');
     await page.locator('#hold').press('Enter');
+    await page.locator('#openExport').click();
     await page.locator('#res').selectOption('1280');
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 20_000 }),
