@@ -124,6 +124,7 @@ export function sync() {
 
 /** 再生を止める */
 export function pause() {
+  const wasPlaying = state.playing;
   metroStop();
   state.playToken++;
   state.playing = false;
@@ -131,6 +132,15 @@ export function pause() {
   stopAudio();
   playButton(false);
   markPlayingRow(null);
+  // 再生を止めたら、止めた時刻の地点を選ぶ
+  if (wasPlaying && state.points.length) {
+    let i = 0;
+    while (i + 1 < state.points.length && startTimeOf(i + 1) <= state.current + 1e-6) i++;
+    if (state.selected !== i) {
+      state.selected = i;
+      sync();
+    }
+  }
 }
 
 /** 再生ボタンの見た目を、再生中なら「一時停止」にする */

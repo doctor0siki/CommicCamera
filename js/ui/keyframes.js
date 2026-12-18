@@ -14,7 +14,7 @@ let lastTable = '';
 
 /**
  * 再生中、時刻 t に映っている地点（開始時刻が t 以前でいちばん後ろの地点）の行をオレンジにする。
- * t が null なら消す。行が一覧の外に出たら、一覧をスクロールして見せる
+ * t が null なら消す。今の行は一覧のいちばん上に来るようにスクロールする
  */
 export function markPlayingRow(t) {
   const rows = [...$('points').children];
@@ -25,12 +25,10 @@ export function markPlayingRow(t) {
     if (tr.classList.contains('now') === on) return;
     tr.classList.toggle('now', on);
     if (!on) return;
+    // 色の帯を動かすのではなく、今の行が一覧のいちばん上（見出しのすぐ下）に来るようにスクロールする
     const wrap = tr.closest('.tablewrap'),
       head = wrap?.querySelector('thead')?.offsetHeight || 0;
-    if (!wrap) return;
-    if (tr.offsetTop - head < wrap.scrollTop) wrap.scrollTop = tr.offsetTop - head;
-    else if (tr.offsetTop + tr.offsetHeight > wrap.scrollTop + wrap.clientHeight)
-      wrap.scrollTop = tr.offsetTop + tr.offsetHeight - wrap.clientHeight;
+    if (wrap) wrap.scrollTop = tr.offsetTop - head;
   });
 }
 
