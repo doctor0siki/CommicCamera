@@ -400,6 +400,85 @@ test.describe('タイミングの調整（前後の地点は動かない）', ()
   });
 });
 
+test.describe('キーフレーム一覧で直す', () => {
+  async function setup(page) {
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+  }
+  /** row 行目の col 列目をダブルクリックして、label の欄に value を入れて Enter */
+  async function editCell(page, row, col, values) {
+    await page.locator('#points tr').nth(row).locator('td').nth(col).dblclick();
+    for (const [label, value] of values) await page.getByLabel(label).fill(value);
+    await page.getByLabel(values[values.length - 1][0]).press('Enter');
+  }
+
+  test('拡大率を直す', async ({ app: { page } }) => {
+    await setup(page);
+    await editCell(page, 0, 3, [['地点 1 の拡大率（%）', '500']]);
+    expect((await rows(page))[0][3]).toBe('500%');
+    await expect(page.locator('#pointTitle')).toHaveText('地点 1');
+    await expect(page.locator('#zoomN')).toHaveValue('500');
+  });
+
+  test('X / Y（カメラの位置）を直す', async ({ app: { page } }) => {
+    await setup(page);
+    await editCell(page, 1, 2, [
+      ['地点 2 の X（%）', '30'],
+      ['地点 2 の Y（%）', '70'],
+    ]);
+    expect((await rows(page))[1][2]).toBe('30% / 70%');
+  });
+
+  test('回転を直す（±30° に収める）', async ({ app: { page } }) => {
+    await setup(page);
+    await editCell(page, 0, 4, [['地点 1 の回転（°）', '15']]);
+    expect((await rows(page))[0][4]).toBe('15°');
+    await editCell(page, 0, 4, [['地点 1 の回転（°）', '99']]);
+    expect((await rows(page))[0][4]).toBe('30°');
+  });
+
+  test('停止・移動を直しても、他の地点の開始時刻は動かない', async ({ app: { page } }) => {
+    await setup(page);
+    await editCell(page, 0, 5, [['地点 1 の停止時間（秒）', '0.3']]);
+    await editCell(page, 1, 6, [['地点 2 の移動時間（秒）', '0.2']]);
+    const r = await rows(page);
+    expect([r[0][5], r[1][6]]).toEqual(['0.30 s', '0.20 s']);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+  });
+
+  test('次の地点を追い越す停止時間は受け付けず、警告を出す', async ({ app: { page } }) => {
+    await setup(page);
+    await editCell(page, 0, 5, [['地点 1 の停止時間（秒）', '5']]);
+    await expect(page.locator('#alert')).toHaveText(
+      '地点 1 の停止時間は 1.10 秒以下で指定してください（次の地点を追い越せません）',
+    );
+    expect((await rows(page))[0][5]).toBe('0.60 s');
+  });
+
+  test('緩急を選び直す', async ({ app: { page } }) => {
+    await setup(page);
+    await page.locator('#points tr').nth(0).locator('td').nth(7).dblclick();
+    await page.getByLabel('地点 1 の緩急').selectOption('linear');
+    expect((await rows(page))[0][7]).toBe('一定');
+  });
+
+  test('Esc で取り消し、Undo で戻せる', async ({ app: { page } }) => {
+    await setup(page);
+    await page.locator('#points tr').nth(0).locator('td').nth(3).dblclick();
+    await page.getByLabel('地点 1 の拡大率（%）').fill('800');
+    await page.getByLabel('地点 1 の拡大率（%）').press('Escape');
+    expect((await rows(page))[0][3]).toBe('350%');
+    await editCell(page, 0, 3, [['地点 1 の拡大率（%）', '800']]);
+    expect((await rows(page))[0][3]).toBe('800%');
+    await page.locator('#undo').click();
+    expect((await rows(page))[0][3]).toBe('350%');
+  });
+});
+
 test.describe('Undo / Redo', () => {
   test('ボタンで元に戻し、やり直せる', async ({ app: { page } }) => {
     await openImage(page);
