@@ -5,7 +5,7 @@ import { sync } from './app.js';
 import { bindMap } from './ui/map.js';
 import { bindKeyframes } from './ui/keyframes.js';
 import { bindTimeline } from './ui/timeline.js';
-import { bindFiles, loadDefaultAudio } from './ui/files.js';
+import { bindFiles } from './ui/files.js';
 import { bindExport } from './ui/export.js';
 import { bindShortcuts } from './ui/shortcuts.js';
 
@@ -18,4 +18,3 @@ bindFiles();
 bindExport();
 bindShortcuts();
 sync();
-loadDefaultAudio();

@@ -7,7 +7,6 @@ test.describe('起動', () => {
   test('エラーなく開き、書き出し形式を表示する', async ({ app: { page, errors } }) => {
     await expect(page).toHaveTitle(/Comic Camera/);
     await expect(page.locator('#format')).toHaveText(/MP4 対応|WebM 対応|書き出し非対応/);
-    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
     expect(errors).toEqual([]);
   });
 
@@ -25,9 +24,15 @@ test.describe('起動', () => {
     await expect(page.locator('#quantize')).toBeChecked();
   });
 
-  test('既定BGMの名前はサーバーが渡すファイル名を使う', async ({ app: { page } }) => {
-    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
-    await expect(page.locator('#audioName')).toHaveText('default-bgm.wav');
+  test('起動しても BGM は自動で読み込まない（「BGMを開く」から選ぶ）', async ({ app: { page, errors } }) => {
+    const asked = [];
+    page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+    await page.reload();
+    await page.waitForTimeout(500);
+    await expect(page.locator('#audioName')).toHaveText('未設定');
+    await expect(page.locator('#defaultAudioStatus')).toHaveCount(0);
+    expect(asked.filter((p) => p.includes('default-bgm'))).toEqual([]);
+    expect(errors).toEqual([]);
   });
 
   test('作品固有の名前が画面に残っていない', async ({ app: { page } }) => {
@@ -35,11 +40,12 @@ test.describe('起動', () => {
   });
 
   test('外部へ通信しない（CSP で外部の読み込みを止めている）', async ({ app: { page, errors, external } }) => {
-    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
     await openImage(page);
     const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
     expect(csp).toContain("default-src 'none'");
     expect(csp).not.toContain('unsafe-inline');
+    // 通信はブラウザの中のデータ（data: と blob:）だけ。自分のサーバーへも通信しない
+    expect(csp).toContain('connect-src data: blob:;');
     // ここまでの操作で外部への通信は無い
     expect(external).toEqual([]);
     // 外部の画像を読もうとすると CSP が止める
@@ -770,10 +776,7 @@ test.describe('書き出し', () => {
   test('動画ファイルを書き出す', async ({ app: { page } }) => {
     test.slow();
     await openImage(page);
-    // 起動時に自動で読み込まれる既定 BGM を外して、地点の長さで書き出す
-    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
-    await page.locator('#removeAudio').click();
-    await page.locator('#confirmOk').click();
+    // BGM なしで、地点の長さで書き出す
     await page.locator('#quantize').uncheck();
     await clickMap(page, 0.3, 0.5);
     await page.locator('#hold').fill('0.3');

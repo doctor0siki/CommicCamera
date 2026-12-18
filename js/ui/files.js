@@ -243,46 +243,6 @@ async function loadProject(file) {
   historyReset();
 }
 
-/** レスポンスの Content-Disposition からファイル名を取る */
-function fileNameOf(res) {
-  const cd = res.headers.get('Content-Disposition') || '';
-  const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
-  if (!m) return '';
-  try {
-    return decodeURIComponent(m[1]);
-  } catch {
-    return m[1];
-  }
-}
-
-/**
- * 起動ランチャー・開発用サーバーから開いたときは、/default-bgm の音源を自動で読み込む。
- * ファイル名はサーバーの Content-Disposition から取る
- */
-export async function loadDefaultAudio() {
-  const msg = $('defaultAudioStatus');
-  if (location.protocol === 'file:') {
-    msg.textContent = '自動BGMは起動ランチャーから利用できます';
-    return;
-  }
-  if (location.hostname !== '127.0.0.1' && location.hostname !== 'localhost') return;
-  const token = audio.loadToken;
-  try {
-    msg.textContent = '既定BGMを読込中…';
-    const res = await fetch('./default-bgm', { cache: 'no-store' });
-    if (!res.ok) throw Error('既定の音源が見つかりません');
-    const data = await readAsDataURL(await res.blob());
-    if (token !== audio.loadToken || audio.buffer) {
-      msg.textContent = '';
-      return;
-    }
-    await loadAudio(data, fileNameOf(res) || '既定のBGM');
-    msg.textContent = '既定BGMを自動読込';
-  } catch {
-    msg.textContent = '自動読込できません：BGMを開くから選択してください';
-  }
-}
-
 export function bindFiles() {
   $('mapEmpty').onclick = () => {
     if (!state.exporting && !state.imageReplacing) $('imageFile').click();
