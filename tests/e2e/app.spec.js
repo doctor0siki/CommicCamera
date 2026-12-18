@@ -57,10 +57,8 @@ test.describe('起動', () => {
 });
 
 test.describe('画面の部品', () => {
-  test('地図・地点の設定・プレビューと BGM の設定を横に並べる（タブは無い）', async ({ app: { page } }) => {
+  test('プレビューは地点と BGM の2列ぶんの幅で上に置き、地点と BGM は同じ高さで並べる', async ({ app: { page } }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
-    await expect(page.locator('#panePoint')).toBeVisible();
-    await expect(page.locator('#paneAudio')).toBeVisible();
     await expect(page.locator('[role=tab]')).toHaveCount(0);
     const box = async (sel) => page.locator(sel).boundingBox();
     const map = await box('.map-panel'),
@@ -69,12 +67,63 @@ test.describe('画面の部品', () => {
       bgm = await box('#paneAudio'),
       timeline = await box('.timeline');
     expect(map.x).toBeLessThan(point.x);
-    expect(point.x).toBeLessThan(preview.x);
-    expect(preview.y).toBeLessThan(bgm.y);
-    expect(Math.abs(preview.x - bgm.x)).toBeLessThan(2);
-    expect(preview.width).toBeLessThan(map.width / 2);
+    expect(point.x).toBeLessThan(bgm.x);
+    // プレビューは地点の左端から BGM の右端まで
+    expect(Math.abs(preview.x - point.x)).toBeLessThan(2);
+    expect(Math.abs(preview.x + preview.width - (bgm.x + bgm.width))).toBeLessThan(2);
+    expect(preview.y + preview.height).toBeLessThan(point.y);
+    // 地点と BGM は同じ段・同じ高さ
+    expect(Math.abs(point.y - bgm.y)).toBeLessThan(2);
+    expect(Math.abs(point.height - bgm.height)).toBeLessThan(2);
+    // 「地点を選択」は1行で出す
+    const title = await box('#pointTitle');
+    expect(title.height).toBeLessThan(32);
     expect(timeline.y).toBeGreaterThan(map.y + map.height - 1);
+    // キーフレーム一覧は地図の下（地図のパネルの中）
+    await expect(page.locator('.map-panel .keyframes #points')).toHaveCount(1);
+    // 地点を増やしても地図のパネルは伸びない（一覧の中でスクロールする）
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    for (let i = 0; i < 12; i++) await clickMap(page, 0.1 + i * 0.07, 0.5);
+    const after = await box('.map-panel');
+    expect(Math.abs(after.height - map.height)).toBeLessThan(2);
   });
+
+  for (const [w, h] of [
+    [1440, 900],
+    [1512, 860],
+    [1920, 1080],
+  ]) {
+    test(`${w}×${h} の画面に、スクロールせず全部の部品が収まる`, async ({ app: { page } }) => {
+      await page.setViewportSize({ width: w, height: h });
+      // 地点が30個あるプロジェクトを読み込む
+      const points = Array.from({ length: 30 }, (_, i) => ({
+        x: (i % 10) / 10,
+        y: 0.5,
+        z: 350,
+        r: 0,
+        hold: 0.5,
+        travel: 0.5,
+      }));
+      const image = 'data:image/png;base64,' + makePng(320, 180).toString('base64');
+      await page.locator('#projectFile').setInputFiles({
+        name: 'many.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ version: 3, images: [image], points })),
+      });
+      await expect(page.locator('#points tr')).toHaveCount(30);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(h);
+      // キーフレーム一覧は地図のパネルの中に収まり、はみ出さない（一覧の中でスクロールする）
+      const panel = await page.locator('.map-panel').boundingBox(),
+        list = await page.locator('.map-panel .tablewrap').boundingBox();
+      expect(list.y + list.height).toBeLessThanOrEqual(panel.y + panel.height);
+      for (const sel of ['.map-panel', '#previewPanel', '#panePoint', '#paneAudio', '.timeline', '#wave', '#map']) {
+        const b = await page.locator(sel).boundingBox();
+        expect(b.y + b.height, sel).toBeLessThanOrEqual(h);
+        expect(b.height, sel).toBeGreaterThan(60);
+      }
+    });
+  }
 
   test('プレビューを全画面にし、戻せる', async ({ app: { page } }) => {
     await page.locator('#previewFullscreen').click();
