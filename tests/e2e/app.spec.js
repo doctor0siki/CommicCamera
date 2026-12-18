@@ -529,6 +529,10 @@ test.describe('BGM', () => {
     await expect(page.locator('#seekPlay')).toHaveCount(0);
   });
 
+  test('「再生位置を開始時刻に」のボタンは無い', async ({ app: { page } }) => {
+    await expect(page.locator('#stamp')).toHaveCount(0);
+  });
+
   test('BGMを開くと長さを表示し、動画の尺がBGMに合う', async ({ app: { page } }) => {
     await openAudio(page, 2);
     await expect(page.locator('#audioInfo')).toContainText('BGM 2.00 秒');
