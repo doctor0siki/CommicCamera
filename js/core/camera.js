@@ -107,11 +107,3 @@ export function cameraAt(points, firstStart, t, aspect = A) {
   }
   return points.at(-1);
 }
-
-/** 停止と移動の比率を保ったまま、停止＋移動を interval 秒にする */
-export function fitBeat(p, interval) {
-  const sum = p.hold + p.travel;
-  const ratio = sum > 0 ? p.hold / sum : 0;
-  p.hold = interval * ratio;
-  p.travel = interval - p.hold;
-}

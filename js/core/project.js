@@ -13,7 +13,7 @@ export function buildProject({ imageData, points, firstStart, settings, audio })
     firstStart,
     bpm: settings.bpm,
     beats: settings.beats,
-    autoBeat: settings.autoBeat,
+    quantize: settings.quantize,
     metro: settings.metro,
     metroVolume: settings.metroVolume,
     audio: audio || null,
@@ -50,8 +50,10 @@ export function parseProject(p) {
     points,
     firstStart: clamp(val(p.firstStart), 0, 3600),
     bpm: clamp(val(p.bpm, 180), 20, 400),
-    beats: [1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
-    autoBeat: p.autoBeat !== false,
+    // クオンタイズの細かさ（拍の数）。古いファイルの「地点間隔」もそのまま細かさとして読む
+    beats: [0.5, 1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
+    // 古いファイルの「拍の間隔で追加」（autoBeat）は、クオンタイズの ON / OFF として読む
+    quantize: (p.quantize ?? p.autoBeat) !== false,
     metro: p.metro !== false,
     metroVolume: clamp(val(p.metroVolume, 100), 0, 300),
     // BGM は dataURL のときだけ読む（外部の URL を渡されてもブラウザに通信させない）

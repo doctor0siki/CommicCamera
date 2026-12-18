@@ -32,8 +32,6 @@ const LOCKED = [
   'stamp',
   'rewind',
   'bpm',
-  'beats',
-  'autoBeat',
   'quantize',
   'metro',
   'metroVolume',

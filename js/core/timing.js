@@ -124,3 +124,19 @@ export function quantize(points, firstStart, beat) {
     ks.map((k) => k * beat),
   );
 }
+
+/**
+ * 追加した地点（最後の地点）だけを、曲の頭から grid 秒ごとの格子のいちばん近い所に吸い付ける。
+ * 2つ目以降は前の地点の移動時間で合わせ、前の地点の停止中には入れない。新しい1番の開始時刻を返す
+ */
+export function snapNew(points, firstStart, grid) {
+  const n = points.length;
+  if (!n) return firstStart;
+  if (n === 1) return Math.max(0, Math.round(firstStart / grid)) * grid;
+  const s = starts(points, firstStart),
+    prev = points[n - 2],
+    target = s[n - 2] + prev.hold + prev.travel;
+  const k = Math.max(Math.round(target / grid), Math.ceil((s[n - 2] + prev.hold) / grid - EPS));
+  prev.travel = Math.max(0, k * grid - s[n - 2] - prev.hold);
+  return firstStart;
+}

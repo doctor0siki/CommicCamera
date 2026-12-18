@@ -258,7 +258,7 @@ select:disabled {
 /* ---------- 作業領域 ---------- */
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 340px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 340px;
   grid-template-areas:
     'map preview inspector'
     'timeline timeline inspector';
@@ -584,6 +584,22 @@ legend small {
 }
 .inline input[type='number'] {
   width: 84px;
+}
+.grid-notes button {
+  min-width: 36px;
+  justify-content: center;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.grid-notes button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+.grid-notes svg.note {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
 }
 .file-chip,
 .muted-chip {

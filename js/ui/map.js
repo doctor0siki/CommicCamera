@@ -2,7 +2,8 @@
 import { $ } from '../dom.js';
 import { state } from '../state.js';
 import { clamp } from '../core/util.js';
-import { point, fitBeat } from '../core/camera.js';
+import { point } from '../core/camera.js';
+import { snapNew } from '../core/timing.js';
 import { ready, cameraOf, sync, pause, select, update, beatInterval } from '../app.js';
 import { map, mapRect } from '../render.js';
 import { historyBegin, historyEnd, historyGroupKey } from '../history.js';
@@ -47,8 +48,9 @@ export function bindMap() {
       // 新しい地点は、選んでいる地点と同じ拡大率（無ければ 350%）
       const z = points[state.selected]?.z || 350;
       if (!points.length) state.firstStart = state.current;
-      else if ($('autoBeat').checked) fitBeat(points[points.length - 1], beatInterval());
       points.push(point(q.x, q.y, z));
+      // クオンタイズが ON なら、いちばん近い格子に吸い付ける
+      if ($('quantize').checked) state.firstStart = snapNew(points, state.firstStart, beatInterval());
       select(points.length - 1);
       state.drag = state.selected;
     }

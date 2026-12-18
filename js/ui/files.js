@@ -94,8 +94,8 @@ function saveProject() {
     firstStart: state.firstStart,
     settings: {
       bpm: bpmValue(),
-      beats: +$('beats').value,
-      autoBeat: $('autoBeat').checked,
+      beats: state.grid,
+      quantize: $('quantize').checked,
       metro: $('metro').checked,
       metroVolume: +$('metroVolume').value,
     },
@@ -120,8 +120,8 @@ async function loadProject(file) {
     await loadImage(p.image, p.points);
     state.firstStart = p.firstStart;
     $('bpm').value = p.bpm;
-    $('beats').value = p.beats;
-    $('autoBeat').checked = p.autoBeat;
+    state.grid = p.beats;
+    $('quantize').checked = p.quantize;
     $('metro').checked = p.metro;
     $('metroVolume').value = p.metroVolume;
     $('metroVolText').textContent = $('metroVolume').value + '%';

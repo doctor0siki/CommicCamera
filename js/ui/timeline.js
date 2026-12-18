@@ -11,29 +11,28 @@ import { historyCapture } from '../history.js';
 import { changeStart } from './keyframes.js';
 import { readAsDataURL } from './files.js';
 
-/** BPM の表示を更新する */
+/** 音符のボタンの名前（拍の数 → 名前） */
+export const GRID_NAMES = { 0.5: '8分音符', 1: '4分音符', 2: '2分音符', 4: '全音符', 8: '2小節', 16: '4小節' };
+
+/** BPM・クオンタイズの表示を更新する */
 export function beatRefresh() {
   $('beatStatus').textContent = '';
-  $('beatInfo').textContent = `${beatInterval().toFixed(3)} 秒 / 地点`;
+  $('beatInfo').textContent = `格子 ${beatInterval().toFixed(3)} 秒`;
   $('quantize').disabled = state.exporting;
-  $('quantize').title =
-    state.points.length === 0
-      ? '地点を追加してからクオンタイズできます'
-      : '曲の頭から1拍ごとの格子で、各地点の開始時刻をいちばん近い拍にそろえます（停止時間は変えません）';
+  for (const b of $('grid').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(+b.dataset.beats === state.grid));
+    b.disabled = state.exporting;
+  }
 }
 
-/** 全地点の開始時刻を、曲の頭から1拍単位のいちばん近い拍にそろえる */
+/** 全地点の開始時刻を、曲の頭からの格子のいちばん近い所にそろえる */
 function quantizeAll() {
-  if (state.exporting) return;
-  pause();
   const { points } = state;
-  if (!points.length) {
-    setStatus('地点を追加してからクオンタイズできます');
-    return;
-  }
-  state.firstStart = quantize(points, state.firstStart, 60 / bpmValue());
+  if (!points.length) return;
+  state.firstStart = quantize(points, state.firstStart, beatInterval());
   sync();
-  $('beatStatus').textContent = `${points.length} 地点を最寄りの拍（${bpmValue()} BPM）にそろえました`;
+  $('beatStatus').textContent =
+    `${points.length} 地点を${GRID_NAMES[state.grid]}の格子（${bpmValue()} BPM）にそろえました`;
   setStatus($('beatStatus').textContent);
 }
 
@@ -95,9 +94,24 @@ export function bindTimeline() {
     changeStart(state.selected, state.current);
   };
 
+  // クオンタイズ：ON にしたら全地点をそろえる。OFF にしても、そろえた地点はそのまま
+  $('quantize').onchange = () => {
+    if (state.exporting) return;
+    pause();
+    if ($('quantize').checked && state.points.length) quantizeAll();
+    else historyCapture();
+  };
+  for (const b of $('grid').querySelectorAll('button'))
+    b.onclick = () => {
+      if (state.exporting) return;
+      state.grid = +b.dataset.beats;
+      beatRefresh();
+      waveDraw();
+      historyCapture();
+    };
+
   // BPM
-  $('quantize').onclick = quantizeAll;
-  // 打っている最中も拍線と地点間隔を合わせる（Undo の記録は確定したときだけ）
+  // 打っている最中も拍線と格子を合わせる（Undo の記録は確定したときだけ）
   $('bpm').oninput = () => {
     beatRefresh();
     waveDraw();
@@ -110,12 +124,6 @@ export function bindTimeline() {
     metroReset();
     historyCapture();
   };
-  $('beats').onchange = () => {
-    beatRefresh();
-    waveDraw();
-    historyCapture();
-  };
-  $('autoBeat').onchange = historyCapture;
 
   // クリック音
   $('metro').onchange = metroReset;

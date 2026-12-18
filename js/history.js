@@ -20,11 +20,11 @@ function snapshot() {
     img,
     imageData,
     bpm: bpmValue(),
-    beats: $('beats').value,
-    autoBeat: $('autoBeat').checked,
+    grid: state.grid,
+    quantize: $('quantize').checked,
   };
 }
-const signature = (s) => JSON.stringify([s.points, s.firstStart, s.bpm, s.beats, s.autoBeat]);
+const signature = (s) => JSON.stringify([s.points, s.firstStart, s.bpm, s.grid, s.quantize]);
 const same = (a, b) => a && b && a.img === b.img && signature(a) === signature(b);
 
 export function historyButtons() {
@@ -92,8 +92,8 @@ export function historyStep(redo = false) {
     state.img = target.img;
     state.imageData = target.imageData;
     $('bpm').value = target.bpm;
-    $('beats').value = target.beats;
-    $('autoBeat').checked = target.autoBeat;
+    state.grid = target.grid;
+    $('quantize').checked = target.quantize;
     sync();
     seekTo(t, false);
     last = snapshot();

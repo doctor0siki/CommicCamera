@@ -40,9 +40,9 @@ export function bpmValue() {
   return clamp(val($('bpm').value, 180) || 180, 20, 400);
 }
 
-/** 地点間隔（秒） */
+/** クオンタイズの格子の間隔（秒） */
 export function beatInterval() {
-  return (60 / bpmValue()) * (+$('beats').value || 1);
+  return (60 / bpmValue()) * state.grid;
 }
 
 /** 再生位置を t にして、時計・シークバー・波形を更新する */
