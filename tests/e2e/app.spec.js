@@ -326,7 +326,8 @@ test.describe('キーフレーム', () => {
     await clickMap(page, 0.5, 0.5);
     await clickMap(page, 0.75, 0.5);
     await page.locator('#points tr').nth(1).getByRole('button', { name: '地点 2 を削除' }).click();
-    expect(await startTimes(page)).toEqual(['0.00 s', '2.00 s']);
+    await page.locator('#confirmOk').click();
+    await expect.poll(() => startTimes(page)).toEqual(['0.00 s', '2.00 s']);
     await expect(page.locator('#status')).toHaveText('地点 2 を削除しました（他の地点の時刻を保持）');
   });
 
@@ -359,7 +360,8 @@ test.describe('キーフレーム', () => {
     await openImage(page);
     await clickMap(page, 0.3, 0.5);
     await page.locator('#clear').click();
-    expect(await rows(page)).toEqual([]);
+    await page.locator('#confirmOk').click();
+    await expect.poll(() => rows(page)).toEqual([]);
     await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
   });
 });
@@ -692,6 +694,7 @@ test.describe('BGM', () => {
   test('BGMを外すと未設定に戻る', async ({ app: { page } }) => {
     await openAudio(page, 2);
     await page.locator('#removeAudio').click();
+    await page.locator('#confirmOk').click();
     await expect(page.locator('#audioName')).toHaveText('未設定');
     await expect(page.locator('#removeAudio')).toBeDisabled();
   });
@@ -767,6 +770,7 @@ test.describe('書き出し', () => {
     // 起動時に自動で読み込まれる既定 BGM を外して、地点の長さで書き出す
     await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
     await page.locator('#removeAudio').click();
+    await page.locator('#confirmOk').click();
     await page.locator('#quantize').uncheck();
     await clickMap(page, 0.3, 0.5);
     await page.locator('#hold').fill('0.3');
@@ -835,6 +839,7 @@ test.describe('画像を右へつなぐ', () => {
     await addImage(page, 320, 180, 'second.png');
     await clickMap(page, 0.75, 0.5);
     await page.getByRole('button', { name: '画像 2 を外す' }).click();
+    await page.locator('#confirmOk').click();
     await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png']);
     expect((await rows(page))[0][2]).toBe('100% / 50%');
     await expect(page.getByRole('button', { name: '画像 1 を外す' })).toBeDisabled();
@@ -974,5 +979,77 @@ test.describe('再生中のキーフレーム一覧', () => {
         );
       });
     await expect.poll(gap).toBeLessThan(2);
+  });
+});
+
+test.describe('削除するときは確かめる', () => {
+  const dialog = (page) => page.locator('#confirmDialog');
+
+  test('全地点クリアは確認を出し、キャンセルなら消さない', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    await page.locator('#clear').click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toContainText('すべての地点（2 個）を削除します');
+    await expect(dialog(page)).toContainText('Undo');
+    await page.locator('#confirmCancel').click();
+    await expect(dialog(page)).toBeHidden();
+    await page.waitForTimeout(100);
+    expect(await rows(page)).toHaveLength(2);
+    // Esc でもキャンセル
+    await page.locator('#clear').click();
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await page.waitForTimeout(100);
+    expect(await rows(page)).toHaveLength(2);
+    await page.locator('#clear').click();
+    await page.locator('#confirmOk').click();
+    await expect.poll(() => rows(page)).toEqual([]);
+  });
+
+  test('地点の削除（一覧の「削除」と右のゴミ箱）は確認を出す', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    await page.locator('#points tr').nth(0).getByRole('button', { name: '地点 1 を削除' }).click();
+    await expect(dialog(page)).toContainText('地点 1 を削除します');
+    await page.locator('#confirmCancel').click();
+    await expect(dialog(page)).toBeHidden();
+    await page.waitForTimeout(100);
+    expect(await rows(page)).toHaveLength(2);
+    await page.locator('#remove').click();
+    await expect(dialog(page)).toContainText('地点 2 を削除します');
+    await page.locator('#confirmOk').click();
+    await expect.poll(() => rows(page)).toHaveLength(1);
+  });
+
+  test('BGM を外すとき・画像を外すときも確認を出す', async ({ app: { page } }) => {
+    await openAudio(page, 2);
+    await page.locator('#removeAudio').click();
+    await expect(dialog(page)).toContainText('BGM（bgm.wav）を外します');
+    await expect(dialog(page)).toContainText('元に戻せません');
+    await page.locator('#confirmCancel').click();
+    await expect(page.locator('#audioName')).toHaveText('bgm.wav');
+
+    await openImage(page);
+    await page
+      .locator('#addImageFile')
+      .setInputFiles({ name: 'second.png', mimeType: 'image/png', buffer: makePng(320, 180) });
+    await expect(page.locator('#sheetList li')).toHaveCount(2);
+    await page.getByRole('button', { name: '画像 2 を外す' }).click();
+    await expect(dialog(page)).toContainText('画像 2（second.png）を外します');
+    await page.locator('#confirmCancel').click();
+    await expect(page.locator('#sheetList li')).toHaveCount(2);
+  });
+
+  test('確認が出ているあいだは Space で再生しない（キャンセルのボタンが押される）', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.3, 0.5);
+    await page.locator('#clear').click();
+    await page.keyboard.press('Space');
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
+    expect(await rows(page)).toHaveLength(1);
   });
 });
