@@ -38,7 +38,10 @@
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
       </symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24">
+        <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+        <path d="m13.5 6.5 4 4" />
+      </symbol>
       <symbol id="i-move" viewBox="0 0 24 24">
         <path d="M12 3v18M3 12h18" />
         <path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
@@ -126,7 +129,7 @@
           <h2 id="mapTitle">カメラ経路</h2>
           <div class="segmented" role="group" aria-label="クリックしたときの動き">
             <button id="addMode" class="active" title="画像をクリックして地点を追加">
-              <svg><use href="#i-plus" /></svg>地点を追加
+              <svg><use href="#i-pencil" /></svg>地点を追加
             </button>
             <button id="moveMode" title="画像をクリックして選択地点を移動">
               <svg><use href="#i-move" /></svg>移動
