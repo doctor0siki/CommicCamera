@@ -260,6 +260,18 @@ test.describe('タイミングの調整（前後の地点は動かない）', ()
     expect([r[0][3], r[1][3]]).toEqual(['500%', '350%']);
     await expect(page.locator('#pointTitle')).toHaveText('地点 1');
   });
+
+  test('一覧の行をドラッグして並べ替えられる（時刻はそのまま、Undo で戻る）', async ({ app: { page } }) => {
+    await threePoints(page);
+    const before = (await rows(page)).map((r) => r[2]);
+    await page.locator('#points tr').nth(0).locator('.drag-handle').dragTo(page.locator('#points tr').nth(2));
+    expect((await rows(page)).map((r) => r[2])).toEqual([before[1], before[2], before[0]]);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    await expect(page.locator('#pointTitle')).toHaveText('地点 3');
+    await expect(page.locator('#status')).toHaveText('地点 1 を 3 番目へ移しました（時刻は保持）');
+    await page.locator('#undo').click();
+    expect((await rows(page)).map((r) => r[2])).toEqual(before);
+  });
 });
 
 test.describe('Undo / Redo', () => {
@@ -290,6 +302,15 @@ test.describe('Undo / Redo', () => {
 });
 
 test.describe('BPM', () => {
+  test('BPM を打ち替えたら、Enter を押さなくても拍線が合う', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    const wave = () => page.locator('#wave').evaluate((c) => c.toDataURL());
+    const before = await wave();
+    await page.locator('#bpm').fill('120');
+    await expect(page.locator('#beatInfo')).toHaveText('0.500 秒 / 地点');
+    expect(await wave()).not.toBe(before);
+  });
+
   test('全地点を曲の頭から1拍単位の近い拍にクオンタイズする', async ({ app: { page } }) => {
     await openImage(page);
     await page.locator('#autoBeat').uncheck();
@@ -321,6 +342,30 @@ test.describe('BPM', () => {
 });
 
 test.describe('BGM', () => {
+  test('波形をクリックするとその位置を表示するだけで、再生はしない', async ({ app: { page } }) => {
+    await openAudio(page, 2);
+    const box = await page.locator('#wave').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.locator('#clock')).toHaveText('1.00 / 2.00 秒');
+    await page.waitForTimeout(300);
+    await expect(page.locator('#clock')).toHaveText('1.00 / 2.00 秒');
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
+  });
+
+  test('再生中に波形をクリックすると止まり、その位置を表示する', async ({ app: { page } }) => {
+    await openAudio(page, 2);
+    await page.locator('#play').click();
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '一時停止');
+    const box = await page.locator('#wave').boundingBox();
+    await page.mouse.click(box.x + box.width / 4, box.y + box.height / 2);
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
+    await expect(page.locator('#clock')).toHaveText('0.50 / 2.00 秒');
+  });
+
+  test('クリックで再生する設定は無い', async ({ app: { page } }) => {
+    await expect(page.locator('#seekPlay')).toHaveCount(0);
+  });
+
   test('BGMを開くと長さを表示し、動画の尺がBGMに合う', async ({ app: { page } }) => {
     await openAudio(page, 2);
     await expect(page.locator('#audioInfo')).toContainText('BGM 2.00 秒');
@@ -373,7 +418,7 @@ test.describe('プロジェクト', () => {
       rotationEase: 'same',
       curve: 0,
     });
-    expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, seekPlay: true, metro: true, metroVolume: 45 });
+    expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, metro: true, metroVolume: 45 });
 
     await page.reload();
     await page.locator('#projectFile').setInputFiles(file);

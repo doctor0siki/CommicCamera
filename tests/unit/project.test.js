@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildProject, parseProject } from '../../js/core/project.js';
 import { point } from '../../js/core/camera.js';
 
-const settings = { bpm: 120, beats: 4, autoBeat: false, seekPlay: true, metro: false, metroVolume: 30 };
+const settings = { bpm: 120, beats: 4, autoBeat: false, metro: false, metroVolume: 30 };
 
 describe('buildProject / parseProject', () => {
   it('保存した中身をそのまま読み戻せる', () => {

@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { point } from '../../js/core/camera.js';
-import { starts, moveStart, setHold, setTravel, duplicateAfter, swapShots, quantize } from '../../js/core/timing.js';
+import {
+  starts,
+  moveStart,
+  setHold,
+  setTravel,
+  duplicateAfter,
+  swapShots,
+  moveShot,
+  quantize,
+} from '../../js/core/timing.js';
 
 /** 開始時刻・停止時間を指定して地点を並べる（移動時間は次の開始時刻から決まる） */
 function make(startList, holds, lastTravel = 0.5) {
@@ -148,5 +157,32 @@ describe('quantize：曲の頭から、1拍単位でいちばん近い拍にそ�
   });
   it('地点が無ければ何もしない', () => {
     expect(quantize([], 3, beat)).toBe(3);
+  });
+});
+
+describe('moveShot：一覧の行のドラッグで並べ替える', () => {
+  const shots = (pts) => pts.map((p) => p.x);
+  const three = () => {
+    const s = make([0, 1, 2], [0.2, 0.3, 0.4]);
+    s.points.forEach((p, i) => (p.x = [0.1, 0.5, 0.9][i]));
+    return s;
+  };
+  it('1番を3番の位置へ動かすと、カメラの中身だけが 2・3・1 の順になる', () => {
+    const s = three();
+    moveShot(s.points, 0, 2);
+    expect(shots(s.points)).toEqual([0.5, 0.9, 0.1]);
+    expect(round(starts(s.points, s.firstStart))).toEqual([0, 1, 2]);
+    expect(s.points.map((p) => p.hold)).toEqual([0.2, 0.3, 0.4]);
+  });
+  it('3番を1番の位置へ動かすと 3・1・2 の順になる', () => {
+    const s = three();
+    moveShot(s.points, 2, 0);
+    expect(shots(s.points)).toEqual([0.9, 0.1, 0.5]);
+    expect(round(starts(s.points, s.firstStart))).toEqual([0, 1, 2]);
+  });
+  it('同じ位置なら何も変えない', () => {
+    const s = three();
+    moveShot(s.points, 1, 1);
+    expect(shots(s.points)).toEqual([0.1, 0.5, 0.9]);
   });
 });
