@@ -66,6 +66,17 @@ describe('camera', () => {
     expect(c.x).toBeCloseTo(0.25);
     expect(c.y).toBeCloseTo(0.75);
   });
+  it('角度をつけても中心の制限は角度0と同じ（回転した枠は画像の外へはみ出せる）', () => {
+    const p = { ...point(0, 1, 200), r: 20 };
+    const c = camera(p, W, H);
+    expect(c.x).toBeCloseTo(0.25);
+    expect(c.y).toBeCloseTo(0.75);
+    expect(c.rad).toBeCloseTo((20 * Math.PI) / 180);
+  });
+  it('角度をつけても 100% なら中心に固定される', () => {
+    const c = camera({ ...point(0.1, 0.9, 100), r: -15 }, W, H);
+    expect(c).toMatchObject({ x: 0.5, y: 0.5 });
+  });
 });
 
 describe('時刻の計算', () => {
