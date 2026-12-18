@@ -22,6 +22,7 @@
         hidden
       />
       <div id="status" role="status"></div>
+      <div id="alert" role="alert" hidden></div>
     </header>
     <main>
       <section class="panel map-panel">
@@ -81,7 +82,7 @@
               <option value="16">16拍（4小節）</option>
             </select></label
           ><label><input type="checkbox" id="autoBeat" checked /> 新規地点を拍間隔で追加</label
-          ><button id="alignBeat">全地点をBPMで均等配置</button><span id="beatInfo" class="chip"></span
+          ><button id="quantize">全地点を拍にクオンタイズ</button><span id="beatInfo" class="chip"></span
           ><span id="beatStatus" class="muted" role="status"></span>
         </div>
         <div class="bar">

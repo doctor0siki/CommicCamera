@@ -132,8 +132,9 @@ test.describe('タイミングの調整（前後の地点は動かない）', ()
     await threePoints(page);
     await editStartOf(page, 1, '0.8');
     expect(await startTimes(page)).toEqual(['0.00 s', '0.80 s', '2.20 s']);
-    await editStartOf(page, 0, '0.3');
-    expect(await startTimes(page)).toEqual(['0.30 s', '0.80 s', '2.20 s']);
+    // 地点1は停止 0.6 秒なので、地点2（0.80 秒）に食い込まない 0.2 秒までなら動かせる
+    await editStartOf(page, 0, '0.1');
+    expect(await startTimes(page)).toEqual(['0.10 s', '0.80 s', '2.20 s']);
   });
 
   test('次の地点を追い越す開始時刻は受け付けず、警告を出す', async ({ app: { page } }) => {

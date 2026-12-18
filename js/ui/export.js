@@ -36,7 +36,7 @@ const LOCKED = [
   'bpm',
   'beats',
   'autoBeat',
-  'alignBeat',
+  'quantize',
   'seekPlay',
   'metro',
   'metroVolume',

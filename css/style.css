@@ -414,3 +414,17 @@ tr.selected td:last-child {
     position: static;
   }
 }
+
+/* 受け付けられない操作の警告 */
+#alert {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: #ffb4b4;
+  background: #4a1f25;
+  border: 1px solid #ff6b6b;
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+#alert[hidden] {
+  display: none;
+}

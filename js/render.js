@@ -125,7 +125,7 @@ export function mapDraw(p = state.points[state.selected]) {
 
 /** 波形タイムライン：波形・拍線・目盛り・地点の開始時刻・再生位置を描く */
 export function waveDraw() {
-  const { points, firstStart, current, exporting, selected } = state;
+  const { points, current, exporting, selected } = state;
   const w = wave.width,
     h = wave.height,
     d = total();
@@ -156,13 +156,11 @@ export function waveDraw() {
     }
   wc.stroke();
 
-  // 拍線（青）。混み合うときは間引く
+  // 拍線（青）。曲の頭（0秒）から刻む。混み合うときは間引く
   const beat = 60 / bpmValue(),
     stride = Math.max(1, Math.ceil((4 * d) / w / beat));
-  for (let j = Math.ceil(-firstStart / beat / stride) * stride; firstStart + j * beat <= d; j += stride) {
-    const t = firstStart + j * beat;
-    if (t < 0) continue;
-    const x = (t / d) * w;
+  for (let j = 0; j * beat <= d; j += stride) {
+    const x = ((j * beat) / d) * w;
     wc.fillStyle = j % 4 === 0 ? '#4b759a99' : '#4b759a40';
     wc.fillRect(x, 15, j % 4 === 0 ? 2 : 1, 88);
   }

@@ -2,7 +2,7 @@
 import { $, setStatus } from '../dom.js';
 import { state, audio } from '../state.js';
 import { clamp } from '../core/util.js';
-import { fitBeat } from '../core/camera.js';
+import { quantize } from '../core/timing.js';
 import { total, at, sync, pause, play, rewind, seekTo, bpmValue, beatInterval } from '../app.js';
 import { drawFrame, mapDraw, waveDraw, preview, wave } from '../render.js';
 import { offset, audioRefresh, clearAudio, loadAudio } from '../audio.js';
@@ -15,34 +15,25 @@ import { readAsDataURL } from './files.js';
 export function beatRefresh() {
   $('beatStatus').textContent = '';
   $('beatInfo').textContent = `${beatInterval().toFixed(3)} 秒 / 地点`;
-  $('alignBeat').disabled = state.exporting;
-  $('alignBeat').title =
+  $('quantize').disabled = state.exporting;
+  $('quantize').title =
     state.points.length === 0
-      ? '最初の地点を追加してから均等配置できます'
-      : '最初の地点を基準に既存・新規地点を拍間隔に設定します';
+      ? '地点を追加してからクオンタイズできます'
+      : '曲の頭から1拍ごとの格子で、各地点の開始時刻をいちばん近い拍にそろえます（停止時間は変えません）';
 }
 
-/** 全地点を BPM の間隔で並べ直す（1番の地点が基準） */
-function alignBeat() {
+/** 全地点の開始時刻を、曲の頭から1拍単位のいちばん近い拍にそろえる */
+function quantizeAll() {
   if (state.exporting) return;
   pause();
-  $('autoBeat').checked = true;
   const { points } = state;
   if (!points.length) {
-    beatRefresh();
-    historyCapture();
-    $('beatStatus').textContent = 'BPM自動配置をONにしました。画像上をクリックして最初の地点を追加してください。';
-    setStatus($('beatStatus').textContent);
+    setStatus('地点を追加してからクオンタイズできます');
     return;
   }
-  const interval = beatInterval();
-  points.slice(0, -1).forEach((p) => fitBeat(p, interval));
-  if (points.length === 1) fitBeat(points[0], interval);
+  state.firstStart = quantize(points, state.firstStart, 60 / bpmValue());
   sync();
-  $('beatStatus').textContent =
-    points.length === 1
-      ? `地点1の ${state.firstStart.toFixed(2)} 秒を基準に設定しました。次の地点から ${interval.toFixed(3)} 秒間隔で追加されます。`
-      : `地点1の ${state.firstStart.toFixed(2)} 秒を基準に ${bpmValue()} BPM / ${$('beats').value}拍間隔で ${points.length} 地点を配置しました`;
+  $('beatStatus').textContent = `${points.length} 地点を最寄りの拍（${bpmValue()} BPM）にそろえました`;
   setStatus($('beatStatus').textContent);
 }
 
@@ -106,7 +97,7 @@ export function bindTimeline() {
   };
 
   // BPM
-  $('alignBeat').onclick = alignBeat;
+  $('quantize').onclick = quantizeAll;
   $('bpm').onchange = () => {
     $('bpm').value = bpmValue();
     beatRefresh();

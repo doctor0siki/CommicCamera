@@ -1,8 +1,9 @@
 // キーフレーム一覧と地点設定（右のパネル）
-import { $, setStatus } from '../dom.js';
+import { $, setStatus, showAlert } from '../dom.js';
 import { state } from '../state.js';
 import { clamp, val } from '../core/util.js';
 import { easeNames } from '../core/camera.js';
+import { moveStart, setHold, setTravel, duplicateAfter, swapShots } from '../core/timing.js';
 import { cameraOf, startTimeOf, sync, pause, select, update } from '../app.js';
 import { historyBegin, historyEnd } from '../history.js';
 
@@ -76,39 +77,39 @@ export function renderTable() {
 }
 
 /**
- * 地点 i の開始時刻を t にする。前の地点の移動時間で調整するので、後ろの地点も同じだけずれる。
- * 範囲外ならお知らせを出して false を返す
+ * 地点 i の開始時刻を t にする。前後の地点の開始時刻は動かさない。
+ * 前の地点の停止時間に食い込む・次の地点を追い越すときは、警告を出して false を返す
  */
 export function changeStart(i, t) {
   const { points } = state;
   if (state.exporting || i < 0 || i >= points.length) return false;
-  if (i === 0) {
-    if (!Number.isFinite(t) || t < 0 || t > 3600) {
-      setStatus('開始時刻は0〜3600秒で指定してください');
-      return false;
-    }
-    pause();
-    state.firstStart = t;
-    state.selected = 0;
-    sync();
-    setStatus(`地点 1 の開始時刻を ${t.toFixed(2)} 秒に変更しました`);
-    return true;
-  }
-  const prev = points[i - 1],
-    min = startTimeOf(i - 1) + prev.hold,
-    travel = t - min;
-  if (!Number.isFinite(t) || travel < -0.000001 || travel > 3600.000001) {
-    setStatus(
-      `開始時刻は ${min.toFixed(2)} ～ ${(min + 3600).toFixed(2)} 秒の範囲で指定してください（前の地点の停止時間を変更すると調整できます）`,
+  const r = moveStart(points, state.firstStart, i, t);
+  if (!r.ok || t > 3600) {
+    const max = Math.min(r.max, 3600);
+    showAlert(
+      `地点 ${i + 1} の開始時刻は ${r.min.toFixed(2)} ～ ${max.toFixed(2)} 秒の範囲で指定してください（前後の地点を追い越せません）`,
     );
     return false;
   }
   pause();
-  prev.travel = Math.max(0, Math.min(3600, travel));
+  state.firstStart = r.firstStart;
   state.selected = i;
   sync();
   setStatus(`地点 ${i + 1} の開始時刻を ${startTimeOf(i).toFixed(2)} 秒に変更しました`);
   return true;
+}
+
+/** 選んでいる地点の停止時間・移動時間を変える。次の地点の開始時刻は動かさない */
+function changeTiming(key, value) {
+  const i = state.selected;
+  if (i < 0 || state.exporting) return;
+  pause();
+  const r = (key === 'hold' ? setHold : setTravel)(state.points, i, value);
+  sync();
+  if (!r.ok) {
+    const label = key === 'hold' ? '停止時間' : '移動時間';
+    showAlert(`地点 ${i + 1} の${label}は ${r.max.toFixed(2)} 秒以下で指定してください（次の地点を追い越せません）`);
+  }
 }
 
 /** 一覧のセルを入力欄に変えて、開始時刻を編集する（Enter で確定・Esc で取消） */
@@ -180,11 +181,16 @@ export function bindKeyframes() {
     ['zoomN', 'z', 100, 1000],
     ['rotation', 'r', -30, 30],
     ['rotationN', 'r', -30, 30],
-    ['hold', 'hold', 0, 120],
-    ['travel', 'travel', 0, 3600],
   ])
     $(id).addEventListener(id === 'zoom' || id === 'rotation' ? 'input' : 'change', (e) =>
       update(key, clamp(val(e.target.value, state.points[state.selected]?.[key]), min, max)),
+    );
+  for (const [id, min, max] of [
+    ['hold', 0, 120],
+    ['travel', 0, 3600],
+  ])
+    $(id).addEventListener('change', (e) =>
+      changeTiming(id, clamp(val(e.target.value, state.points[state.selected]?.[id]), min, max)),
     );
   $('ease').onchange = (e) => update('ease', e.target.value);
   for (const id of ['zoomEase', 'rotationEase']) {
@@ -198,7 +204,7 @@ export function bindKeyframes() {
   $('remove').onclick = () => deletePoint(state.selected);
   $('duplicate').onclick = () => {
     if (state.selected < 0) return;
-    state.points.splice(state.selected + 1, 0, { ...state.points[state.selected] });
+    duplicateAfter(state.points, state.selected);
     select(state.selected + 1);
   };
   for (const [id, dir] of [
@@ -209,7 +215,7 @@ export function bindKeyframes() {
       const { points, selected } = state;
       const j = selected + dir;
       if (j < 0 || j >= points.length) return;
-      [points[selected], points[j]] = [points[j], points[selected]];
+      swapShots(points, selected, j);
       select(j);
     };
   $('fit').onclick = () => {

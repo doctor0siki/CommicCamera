@@ -4,7 +4,11 @@ import { state, audio } from './state.js';
 import { audioContext } from './audio.js';
 import { total, bpmValue } from './app.js';
 
+/** 音量 100% のときの音の大きさ（以前は 0.25。リミッターで音割れを防ぐ） */
+const MAX_GAIN = 1;
+
 let timer = 0,
+  limiter = null,
   nodes = new Set(),
   base = 0,
   epoch = 0,
@@ -31,18 +35,32 @@ function now() {
   return base + (usesAudioClock ? audio.ac.currentTime : performance.now() / 1000) - epoch;
 }
 
+/** クリック音の出口：大きくしても割れないよう、上限で抑える */
+function output(ac) {
+  if (!limiter || limiter.context !== ac) {
+    limiter = ac.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.05;
+    limiter.connect(ac.destination);
+  }
+  return limiter;
+}
+
 function click(when, accent) {
   const ac = audio.ac;
   const n = ac.createOscillator(),
     g = ac.createGain(),
-    v = (+$('metroVolume').value / 100) * 0.25;
+    v = (+$('metroVolume').value / 100) * MAX_GAIN;
   n.type = 'triangle';
   n.frequency.setValueAtTime(accent ? 1500 : 980, when);
   g.gain.setValueAtTime(0, when);
   g.gain.linearRampToValueAtTime(v, when + 0.002);
   g.gain.exponentialRampToValueAtTime(0.0001, when + 0.035);
   n.connect(g);
-  g.connect(ac.destination);
+  g.connect(output(ac));
   nodes.add(n);
   n.onended = () => {
     nodes.delete(n);
@@ -53,17 +71,16 @@ function click(when, accent) {
   n.stop(when + 0.045);
 }
 
-/** 0.12 秒先までのクリック音を予約する（25ms ごとに呼ぶ） */
+/** 0.12 秒先までのクリック音を予約する（25ms ごとに呼ぶ）。拍は曲の頭（0秒）から刻む */
 function schedule() {
   if (!state.playing || state.exporting || !$('metro').checked || !audio.ac || audio.ac.state !== 'running') return;
-  const { firstStart } = state;
   const t0 = now(),
     beat = 60 / bpmValue(),
     end = total();
-  if (next === null) next = Math.ceil((t0 - firstStart - 0.008) / beat);
-  while (firstStart + next * beat < t0 - 0.025) next++;
-  while (firstStart + next * beat <= t0 + 0.12 && firstStart + next * beat < end) {
-    const t = firstStart + next * beat;
+  if (next === null) next = Math.ceil((t0 - 0.008) / beat);
+  while (next * beat < t0 - 0.025) next++;
+  while (next * beat <= t0 + 0.12 && next * beat < end) {
+    const t = next * beat;
     if (t >= 0 && +$('metroVolume').value > 0) click(audio.ac.currentTime + Math.max(0.002, t - t0), next % 4 === 0);
     next++;
   }
