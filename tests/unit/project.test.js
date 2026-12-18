@@ -62,4 +62,14 @@ describe('buildProject / parseProject', () => {
       include: true,
     });
   });
+
+  it('BGM が dataURL でなければ（外部の URL など）読み込まない', () => {
+    const p = parseProject({
+      version: 2,
+      image: 'data:image/png;base64,A',
+      points: [],
+      audio: { data: 'https://example.com/track.mp3', name: 'x' },
+    });
+    expect(p.audio).toBeNull();
+  });
 });

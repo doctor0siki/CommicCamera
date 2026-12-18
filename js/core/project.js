@@ -56,15 +56,17 @@ export function parseProject(p) {
     seekPlay: p.seekPlay !== false,
     metro: p.metro !== false,
     metroVolume: clamp(val(p.metroVolume, 45), 0, 100),
-    audio: p.audio?.data
-      ? {
-          data: p.audio.data,
-          name: p.audio.name,
-          offset: val(p.audio.offset),
-          volume: clamp(val(p.audio.volume, 100), 0, 100),
-          match: p.audio.match !== false,
-          include: p.audio.include !== false,
-        }
-      : null,
+    // BGM は dataURL のときだけ読む（外部の URL を渡されてもブラウザに通信させない）
+    audio:
+      typeof p.audio?.data === 'string' && p.audio.data.startsWith('data:')
+        ? {
+            data: p.audio.data,
+            name: p.audio.name,
+            offset: val(p.audio.offset),
+            volume: clamp(val(p.audio.volume, 100), 0, 100),
+            match: p.audio.match !== false,
+            include: p.audio.include !== false,
+          }
+        : null,
   };
 }
