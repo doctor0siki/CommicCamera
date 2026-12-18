@@ -34,7 +34,13 @@ describe('buildProject / parseProject', () => {
       rotationEase: 'same',
       curve: 100,
     });
-    expect(p).toMatchObject({ bpm: 400, beats: 1, autoBeat: true, metroVolume: 45 });
+    expect(p).toMatchObject({ bpm: 400, beats: 1, autoBeat: true, metroVolume: 100 });
+  });
+
+  it('クリック音量は 300% まで残し、超えたら 300% にする', () => {
+    const base = { version: 2, image: 'data:image/png;base64,A', points: [] };
+    expect(parseProject({ ...base, metroVolume: 250 }).metroVolume).toBe(250);
+    expect(parseProject({ ...base, metroVolume: 999 }).metroVolume).toBe(300);
   });
 
   it.each([

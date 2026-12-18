@@ -302,6 +302,15 @@ test.describe('Undo / Redo', () => {
 });
 
 test.describe('BPM', () => {
+  test('クリック音量は初期値 100% で、300% まで上げられる', async ({ app: { page } }) => {
+    await expect(page.locator('#metroVolume')).toHaveValue('100');
+    await expect(page.locator('#metroVolText')).toHaveText('100%');
+    await expect(page.locator('#metroVolume')).toHaveAttribute('max', '300');
+    await page.locator('#tabAudio').click();
+    await page.locator('#metroVolume').fill('250');
+    await expect(page.locator('#metroVolText')).toHaveText('250%');
+  });
+
   test('BPM を打ち替えたら、Enter を押さなくても拍線が合う', async ({ app: { page } }) => {
     await openAudio(page, 4);
     const wave = () => page.locator('#wave').evaluate((c) => c.toDataURL());
@@ -418,7 +427,7 @@ test.describe('プロジェクト', () => {
       rotationEase: 'same',
       curve: 0,
     });
-    expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, metro: true, metroVolume: 45 });
+    expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, metro: true, metroVolume: 100 });
 
     await page.reload();
     await page.locator('#projectFile').setInputFiles(file);
