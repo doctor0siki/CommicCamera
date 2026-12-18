@@ -145,6 +145,18 @@ async function loadProject(file) {
   historyReset();
 }
 
+/** レスポンスの Content-Disposition からファイル名を取る */
+function fileNameOf(res) {
+  const cd = res.headers.get('Content-Disposition') || '';
+  const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+  if (!m) return '';
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
+}
+
 /**
  * 起動ランチャー・開発用サーバーから開いたときは、/default-bgm の音源を自動で読み込む。
  * ファイル名はサーバーの Content-Disposition から取る
@@ -166,7 +178,7 @@ export async function loadDefaultAudio() {
       msg.textContent = '';
       return;
     }
-    await loadAudio(data, 'TennoTogetherShortMix.m4a');
+    await loadAudio(data, fileNameOf(res) || '既定のBGM');
     msg.textContent = '既定BGMを自動読込';
   } catch {
     msg.textContent = '自動読込できません：BGMを開くから選択してください';

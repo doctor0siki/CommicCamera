@@ -1,6 +1,7 @@
 // 起動：各パネルの操作をつなぎ、既定 BGM を読み込む
 import { $ } from './dom.js';
 import { historyStep } from './history.js';
+import { sync } from './app.js';
 import { bindMap } from './ui/map.js';
 import { bindKeyframes } from './ui/keyframes.js';
 import { bindTimeline } from './ui/timeline.js';
@@ -16,4 +17,5 @@ bindTimeline();
 bindFiles();
 bindExport();
 bindShortcuts();
+sync();
 loadDefaultAudio();

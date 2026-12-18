@@ -9,6 +9,22 @@ test.describe('起動', () => {
     await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
     expect(errors).toEqual([]);
   });
+
+  test('画像が無いときは開くよう案内し、地点の設定は押せない', async ({ app: { page } }) => {
+    await expect(page.locator('#mapInfo')).toHaveText('画像が未設定です。「画像を差し替え」から開いてください');
+    await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
+    await expect(page.locator('#zoom')).toBeDisabled();
+    await expect(page.locator('#beatInfo')).toHaveText('0.333 秒 / 地点');
+  });
+
+  test('既定BGMの名前はサーバーが渡すファイル名を使う', async ({ app: { page } }) => {
+    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
+    await expect(page.locator('#audioName')).toHaveText('default-bgm.wav');
+  });
+
+  test('作品固有の名前が画面に残っていない', async ({ app: { page } }) => {
+    await expect(page.locator('body')).not.toContainText(/tenno/i);
+  });
 });
 
 test.describe('画像', () => {

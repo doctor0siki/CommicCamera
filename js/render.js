@@ -43,7 +43,15 @@ export function mapDraw(p = state.points[state.selected]) {
   const { img, points, selected } = state;
   mc.fillStyle = '#08090c';
   mc.fillRect(0, 0, map.width, map.height);
-  if (!ready()) return;
+  if (!ready()) {
+    mc.fillStyle = '#a4a9b7';
+    mc.font = '28px sans-serif';
+    mc.textAlign = 'center';
+    mc.textBaseline = 'middle';
+    mc.fillText('「画像を差し替え」から漫画の画像を開いてください', map.width / 2, map.height / 2);
+    $('mapInfo').textContent = '画像が未設定です。「画像を差し替え」から開いてください';
+    return;
+  }
   const r = mapRect();
   mc.drawImage(img, r.x, r.y, r.w, r.h);
   mc.fillStyle = '#0003';
