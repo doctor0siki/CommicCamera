@@ -802,9 +802,10 @@ test.describe('画像を右へつなぐ', () => {
     await download.saveAs(file);
     const json = JSON.parse(await readFile(file, 'utf8'));
     expect(json.images).toHaveLength(2);
+    expect(json.imageNames).toEqual(['test.png', 'second.png']);
     await page.reload();
     await page.locator('#projectFile').setInputFiles(file);
     await expect(page.locator('#mapInfo')).toHaveText('画像 2 枚（全体 640 × 180 px）｜ 0 地点');
-    await expect(page.locator('#sheetList li')).toHaveCount(2);
+    await expect(page.locator('#sheetList li .sheet-name')).toHaveText(['test.png', 'second.png']);
   });
 });

@@ -8,10 +8,12 @@ describe('buildProject / parseProject', () => {
   it('保存した中身をそのまま読み戻せる', () => {
     const points = [point(0.1, 0.2, 300), { ...point(0.5, 0.5, 100), ease: 'cut', curve: -40 }];
     const images = ['data:image/png;base64,AAA', 'data:image/png;base64,BBB'];
-    const saved = buildProject({ images, points, firstStart: 1.5, settings });
-    expect(saved).toMatchObject({ version: 3, images, audio: null });
+    const imageNames = ['page1.png', 'page2.jpg'];
+    const saved = buildProject({ images, imageNames, points, firstStart: 1.5, settings });
+    expect(saved).toMatchObject({ version: 3, images, imageNames, audio: null });
     const loaded = parseProject(JSON.parse(JSON.stringify(saved)));
     expect(loaded.images).toEqual(images);
+    expect(loaded.imageNames).toEqual(imageNames);
     expect(loaded.points).toEqual(points);
     expect(loaded).toMatchObject({ firstStart: 1.5, ...settings, audio: null });
   });
@@ -74,6 +76,13 @@ describe('buildProject / parseProject', () => {
   it('版 1・2 の1枚の画像は、画像の一覧（1枚）として読む', () => {
     const p = parseProject({ version: 2, image: 'data:image/png;base64,A', points: [] });
     expect(p.images).toEqual(['data:image/png;base64,A']);
+    expect(p.imageNames).toEqual(['画像 1']);
+  });
+
+  it('ファイル名が無い・文字列でないときは「画像 n」、長すぎる名前は 200 文字で切る', () => {
+    const images = ['data:image/png;base64,A', 'data:image/png;base64,B', 'data:image/png;base64,C'];
+    const p = parseProject({ version: 3, images, imageNames: ['x'.repeat(300), 5], points: [] });
+    expect(p.imageNames).toEqual(['x'.repeat(200), '画像 2', '画像 3']);
   });
 
   it('BGM の設定を読む', () => {
