@@ -29,7 +29,6 @@ const LOCKED = [
   'audioOffset',
   'audioLength',
   'includeAudio',
-  'stamp',
   'rewind',
   'bpm',
   'quantize',

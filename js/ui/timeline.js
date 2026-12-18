@@ -8,7 +8,6 @@ import { drawFrame, mapDraw, waveDraw, preview, wave } from '../render.js';
 import { offset, audioRefresh, clearAudio, loadAudio } from '../audio.js';
 import { metroReset } from '../metronome.js';
 import { historyCapture } from '../history.js';
-import { changeStart } from './keyframes.js';
 import { readAsDataURL } from './files.js';
 
 /** 音符のボタンの名前（拍の数 → 名前） */
@@ -88,10 +87,6 @@ export function bindTimeline() {
     if (state.exporting || total() <= 0) return;
     const r = wave.getBoundingClientRect();
     seekTo(clamp((e.clientX - r.left) / r.width, 0, 1) * total(), false);
-  };
-  $('stamp').onclick = () => {
-    if (state.selected < 0 || state.exporting) return;
-    changeStart(state.selected, state.current);
   };
 
   // クオンタイズ：ON にしたら全地点をそろえる。OFF にしても、そろえた地点はそのまま

@@ -193,7 +193,7 @@ export function mapDraw(p = state.points[state.selected]) {
 
 /** 波形タイムライン：波形・拍線・目盛り・地点の開始時刻・再生位置を描く */
 export function waveDraw() {
-  const { points, current, exporting, selected } = state;
+  const { points, current, selected } = state;
   const w = wave.width,
     h = wave.height,
     d = total();
@@ -201,7 +201,6 @@ export function waveDraw() {
   wc.fillStyle = c.wave;
   wc.fillRect(0, 0, w, h);
   if (d <= 0) {
-    $('stamp').disabled = true;
     wc.fillStyle = c.text;
     wc.font = `16px ${c.font}`;
     wc.textAlign = 'center';
@@ -260,5 +259,4 @@ export function waveDraw() {
   // 再生位置
   wc.fillStyle = c.playhead;
   wc.fillRect(Math.min(w - 2, (current / d) * w), 0, 2, h);
-  $('stamp').disabled = exporting || selected < 0;
 }

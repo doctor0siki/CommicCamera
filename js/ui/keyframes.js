@@ -137,7 +137,7 @@ function rowDragStart(e, handle, from) {
  * 地点 i の開始時刻を t にする。前後の地点の開始時刻は動かさない。
  * 前の地点の停止時間に食い込む・次の地点を追い越すときは、警告を出して false を返す
  */
-export function changeStart(i, t) {
+function changeStart(i, t) {
   const { points } = state;
   if (state.exporting || i < 0 || i >= points.length) return false;
   const r = moveStart(points, state.firstStart, i, t);
