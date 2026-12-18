@@ -12,9 +12,10 @@ test.describe('起動', () => {
   });
 
   test('画像が無いときは開くよう案内し、地点の設定は押せない', async ({ app: { page } }) => {
-    await expect(page.locator('#mapInfo')).toHaveText('画像が未設定です。「画像を開く」から開いてください');
+    await expect(page.locator('#mapInfo')).toHaveText('画像が未設定です。「漫画の画像を開く」から開いてください');
     await expect(page.locator('#mapEmpty')).toBeVisible();
-    await expect(page.locator('#openImage')).toHaveText('画像を開く');
+    // 上の帯に画像のボタンは置かない（開くのは地図の案内、差し替えは地図の下の一覧）
+    await expect(page.locator('#openImage')).toHaveCount(0);
     await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
     await expect(page.locator('#zoom')).toBeDisabled();
     // 初期 BPM 120 の4分音符
@@ -134,12 +135,14 @@ test.describe('画面の部品', () => {
     await expect(page.locator('#previewFullscreen')).toHaveAttribute('aria-label', 'プレビューを全画面にする');
   });
 
-  test('地図の案内ボタンから画像を選べ、開くと案内が消えて「差し替え」になる', async ({ app: { page } }) => {
+  test('地図の案内ボタンから画像を選べ、開くと案内が消えて地図の下の一覧から差し替えられる', async ({
+    app: { page },
+  }) => {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#mapEmpty').click()]);
     expect(chooser.isMultiple()).toBe(false);
     await openImage(page);
     await expect(page.locator('#mapEmpty')).toBeHidden();
-    await expect(page.locator('#openImage')).toHaveText('画像を差し替え');
+    await expect(page.getByRole('button', { name: '画像 1 を差し替え' })).toBeVisible();
   });
 
   test('書き出しの設定はダイアログで開き、閉じられる', async ({ app: { page } }) => {
