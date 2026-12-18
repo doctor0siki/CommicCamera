@@ -48,6 +48,10 @@ describe('buildProject / parseProject', () => {
     expect(parseProject({ ...base, autoBeat: true }).quantize).toBe(true);
   });
 
+  it('BPM が無いときは 120 にする', () => {
+    expect(parseProject({ version: 2, image: 'data:image/png;base64,A', points: [] }).bpm).toBe(120);
+  });
+
   it('クリック音量は 300% まで残し、超えたら 300% にする', () => {
     const base = { version: 2, image: 'data:image/png;base64,A', points: [] };
     expect(parseProject({ ...base, metroVolume: 250 }).metroVolume).toBe(250);

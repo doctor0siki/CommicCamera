@@ -16,7 +16,9 @@ test.describe('起動', () => {
     await expect(page.locator('#openImage')).toHaveText('画像を開く');
     await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
     await expect(page.locator('#zoom')).toBeDisabled();
-    await expect(page.locator('#beatInfo')).toHaveText('格子 0.333 秒');
+    // 初期 BPM 120 の4分音符
+    await expect(page.locator('#bpm')).toHaveValue('120');
+    await expect(page.locator('#beatInfo')).toHaveText('格子 0.500 秒');
     await expect(page.getByRole('button', { name: '4分音符' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#quantize')).toBeChecked();
   });
@@ -237,7 +239,7 @@ test.describe('キーフレーム', () => {
     expect(r.map((x) => x[0])).toEqual(['1', '2', '3']);
     expect(r[0][2]).toBe('25% / 50%');
     expect(r[0][3]).toBe('350%');
-    // 停止0.6＋移動0.5 = 1.1秒後を、BPM 180 の4分音符（0.333秒）の格子に吸い付ける
+    // 停止0.6＋移動0.5 = 1.1秒後を、BPM 120 の4分音符（0.5秒）の格子に吸い付ける
     expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s', '2.00 s']);
     await expect(page.locator('#mapInfo')).toContainText('3 地点');
   });
@@ -439,8 +441,8 @@ test.describe('BPM', () => {
     await openAudio(page, 4);
     const wave = () => page.locator('#wave').evaluate((c) => c.toDataURL());
     const before = await wave();
-    await page.locator('#bpm').fill('120');
-    await expect(page.locator('#beatInfo')).toHaveText('格子 0.500 秒');
+    await page.locator('#bpm').fill('90');
+    await expect(page.locator('#beatInfo')).toHaveText('格子 0.667 秒');
     expect(await wave()).not.toBe(before);
   });
 
@@ -472,12 +474,12 @@ test.describe('BPM', () => {
   test('音符のボタンで格子の細かさを選ぶ', async ({ app: { page } }) => {
     await openImage(page);
     for (const [name, sec] of [
-      ['8分音符', '0.167'],
-      ['2分音符', '0.667'],
-      ['全音符', '1.333'],
-      ['2小節', '2.667'],
-      ['4小節', '5.333'],
-      ['4分音符', '0.333'],
+      ['8分音符', '0.250'],
+      ['2分音符', '1.000'],
+      ['全音符', '2.000'],
+      ['2小節', '4.000'],
+      ['4小節', '8.000'],
+      ['4分音符', '0.500'],
     ]) {
       await page.getByRole('button', { name }).click();
       await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
@@ -486,8 +488,8 @@ test.describe('BPM', () => {
     await page.getByRole('button', { name: '全音符' }).click();
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.75, 0.5);
-    // 1.1秒後にいちばん近い全音符（1.333秒）の格子
-    expect(await startTimes(page)).toEqual(['0.00 s', '1.33 s']);
+    // 1.1秒後にいちばん近い全音符（2秒）の格子
+    expect(await startTimes(page)).toEqual(['0.00 s', '2.00 s']);
   });
 
   test('クオンタイズは Undo で元に戻せる', async ({ app: { page } }) => {
@@ -585,7 +587,7 @@ test.describe('プロジェクト', () => {
       rotationEase: 'same',
       curve: 0,
     });
-    expect(json).toMatchObject({ bpm: 180, beats: 1, quantize: true, metro: true, metroVolume: 100 });
+    expect(json).toMatchObject({ bpm: 120, beats: 1, quantize: true, metro: true, metroVolume: 100 });
 
     await page.reload();
     await page.locator('#projectFile').setInputFiles(file);
