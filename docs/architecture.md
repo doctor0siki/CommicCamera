@@ -26,13 +26,13 @@ js/
     map.js            地図（クリック・ドラッグ・ホイール）
     keyframes.js      キーフレーム一覧と地点設定
     timeline.js       再生操作・BGM・波形・BPM・クリック音
-    files.js          画像の差し替え・プロジェクトの保存と読込・既定 BGM
+    files.js          画像の開く・つなぐ・差し替え、プロジェクトの保存と読込
     export.js         動画の書き出し（ダイアログ）
     shortcuts.js      キーボード操作
 tools/
   serve.mjs           開発・テスト用のサーバー（127.0.0.1 のみ）
   build.mjs           配布用の1ファイル版を作る
-  launcher/           配布用の起動ランチャー（launch.py・Start.command）
+  screenshots.mjs     README・説明書の画面の写真を撮る
 tests/
   unit/               Vitest（js/core の計算）
   e2e/                Playwright（画面の操作）
@@ -57,4 +57,3 @@ ES Modules では、関数を**呼ぶのが読み込みの後**なら問題な�
 ## 配布
 
 `npm run build` で `dist/ComicCamera.html`（CSS と JS を埋め込んだ1ファイル）を作る。`file://` で直接開いても動く。
-起動ランチャーと一緒に配ると、既定の BGM の自動読込が使える。

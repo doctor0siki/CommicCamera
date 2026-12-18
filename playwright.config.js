@@ -1,12 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { makeWav } from './tests/e2e/media.js';
-
-// 起動時の自動読込（/default-bgm）を確かめるための音声を用意する
-const bgm = resolve('test-results/.media/default-bgm.wav');
-mkdirSync(resolve('test-results/.media'), { recursive: true });
-writeFileSync(bgm, makeWav(3));
 
 const PORT = 4173;
 
@@ -33,6 +25,5 @@ export default defineConfig({
     command: `node tools/serve.mjs --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/index.html`,
     reuseExistingServer: !process.env.CI,
-    env: { COMIC_CAMERA_BGM: bgm },
   },
 });

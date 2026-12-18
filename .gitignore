@@ -21,6 +21,8 @@ samples/
 *.gif
 *.webp
 !tests/fixtures/**
+# README・説明書の画面の写真（npm run screenshots が見本の絵で撮る）
+!docs/images/*.png
 
 # ビルド成果物・依存
 node_modules/

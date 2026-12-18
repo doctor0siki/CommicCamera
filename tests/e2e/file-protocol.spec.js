@@ -9,7 +9,8 @@ test('1ファイル版は file:// で開いても編集できる', async ({ page
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(pathToFileURL(resolve('dist/ComicCamera.html')).href);
-  await expect(page.locator('#defaultAudioStatus')).toHaveText('自動BGMは起動ランチャーから利用できます');
+  await expect(page.locator('#audioName')).toHaveText('未設定');
+  await expect(page.locator('#defaultAudioStatus')).toHaveCount(0);
   await openImage(page);
   await clickMap(page, 0.5, 0.5);
   expect(await rows(page)).toHaveLength(1);
