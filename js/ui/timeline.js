@@ -1,5 +1,5 @@
 // プレビューの再生操作と、BGM・波形タイムライン・BPM のパネル
-import { $, setStatus } from '../dom.js';
+import { $, setStatus, confirmAction } from '../dom.js';
 import { state, audio } from '../state.js';
 import { clamp } from '../core/util.js';
 import { quantize } from '../core/timing.js';
@@ -78,7 +78,10 @@ export function bindTimeline() {
       $('audioFile').value = '';
     }
   };
-  $('removeAudio').onclick = clearAudio;
+  $('removeAudio').onclick = async () => {
+    if (!audio.buffer || state.exporting) return;
+    if (await confirmAction(`BGM（${audio.name}）を外します`, '外す', false)) clearAudio();
+  };
   $('volume').oninput = () => {
     if (audio.gain) audio.gain.gain.value = +$('volume').value / 100;
     $('volText').textContent = $('volume').value + '%';

@@ -1,6 +1,6 @@
 // 地図（カメラ経路）の操作：クリックで地点追加・ドラッグで移動・つまみで回転・ホイールで拡大率、
 // ⌘/Ctrl＋ホイールやボタンで表示の拡大、Space＋ドラッグ・ホイールボタンのドラッグで表示の移動
-import { $, setStatus } from '../dom.js';
+import { $, setStatus, confirmAction } from '../dom.js';
 import { state } from '../state.js';
 import { clamp } from '../core/util.js';
 import { point } from '../core/camera.js';
@@ -222,9 +222,10 @@ export function bindMap() {
       $('addMode').classList.toggle('active', k === 'add');
       $('moveMode').classList.toggle('active', k === 'move');
     };
-  $('clear').onclick = () => {
-    if (state.exporting) return;
+  $('clear').onclick = async () => {
+    if (state.exporting || !state.points.length) return;
     pause();
+    if (!(await confirmAction(`すべての地点（${state.points.length} 個）を削除します`))) return;
     state.points = [];
     state.firstStart = 0;
     state.selected = -1;

@@ -1,5 +1,5 @@
 // 画像の差し替え・プロジェクトの保存と読み込み・既定 BGM の自動読込
-import { $, setStatus } from '../dom.js';
+import { $, setStatus, confirmAction } from '../dom.js';
 import { state, audio } from '../state.js';
 import { point } from '../core/camera.js';
 import { buildProject, parseProject } from '../core/project.js';
@@ -170,7 +170,14 @@ export function renderSheetList(force = false) {
           $('replaceImageFile').dataset.index = i;
           $('replaceImageFile').click();
         }),
-        button('外す', `画像 ${i + 1} を外す`, () => removeImage(i), n < 2),
+        button(
+          '外す',
+          `画像 ${i + 1} を外す`,
+          async () => {
+            if (await confirmAction(`画像 ${i + 1}（${name}）を外します`, '外す')) removeImage(i);
+          },
+          n < 2,
+        ),
       );
       return li;
     }),

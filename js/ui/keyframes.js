@@ -1,5 +1,5 @@
 // キーフレーム一覧と地点設定（右のパネル）
-import { $, setStatus, showAlert } from '../dom.js';
+import { $, setStatus, showAlert, confirmAction } from '../dom.js';
 import { state } from '../state.js';
 import { clamp, val } from '../core/util.js';
 import { easeNames } from '../core/camera.js';
@@ -101,7 +101,7 @@ export function renderTable() {
     del.disabled = exporting;
     del.onclick = (e) => {
       e.stopPropagation();
-      deletePoint(i);
+      askDeletePoint(i);
     };
     action.append(del);
     tr.append(action);
@@ -338,6 +338,13 @@ function editCell(td, i, kind) {
   inputs[0].select();
 }
 
+/** 確かめてから地点 i を消す */
+async function askDeletePoint(i) {
+  if (state.exporting || i < 0 || i >= state.points.length) return;
+  pause();
+  if (await confirmAction(`地点 ${i + 1} を削除します`)) deletePoint(i);
+}
+
 /** 地点 i を消す。他の地点の開始時刻は保つ */
 export function deletePoint(i) {
   const { points } = state;
@@ -394,7 +401,7 @@ export function bindKeyframes() {
   $('curve').oninput = (e) => update('curve', clamp(val(e.target.value), -100, 100));
   $('curveN').onchange = (e) => update('curve', clamp(val(e.target.value), -100, 100));
 
-  $('remove').onclick = () => deletePoint(state.selected);
+  $('remove').onclick = () => askDeletePoint(state.selected);
   $('duplicate').onclick = () => {
     if (state.selected < 0) return;
     duplicateAfter(state.points, state.selected);

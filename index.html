@@ -484,6 +484,16 @@
         </div>
       </form>
     </dialog>
+    <dialog id="confirmDialog" class="confirm-dialog" aria-labelledby="confirmText">
+      <form method="dialog" class="dialog-body">
+        <p id="confirmText" class="confirm-text"></p>
+        <p id="confirmNote" class="confirm-note"></p>
+        <div class="dialog-actions">
+          <button id="confirmCancel" type="submit" value="cancel" autofocus>キャンセル</button>
+          <button id="confirmOk" type="submit" value="ok" class="danger-btn">削除する</button>
+        </div>
+      </form>
+    </dialog>
 
     <div class="toasts">
       <div id="status" role="status" class="toast"></div>
