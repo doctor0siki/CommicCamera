@@ -12,7 +12,7 @@
 2. **フレームワークを入れない。** 素の HTML・CSS・JavaScript（ES Modules）で書く。開発用の道具（Prettier・ESLint・Vitest・Playwright・esbuild）以外の依存を足すときは相談する
 3. **外部へ通信しない。** CDN・解析・フォントの読み込みも含めて、画像・音源を外へ出さない作りを保つ
 4. **動きを変えるときはテストを先に書く。** 期待する動きのテストを書いて失敗を確かめてから直す。リファクタリングではテストを変えない
-5. **`main` に直接入れない。** 作業ブランチ → `develop` への PR。`main` へは develop からのリリース PR だけ
+5. **`master` に直接入れない。** 作業ブランチ → `develop` への PR。`master` へは develop からのリリース PR だけ
 
 ## コードの決まり
 
