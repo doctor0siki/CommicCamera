@@ -1,0 +1,34 @@
+# 制作素材・制作データ（git に入れない。samples/ に置く）
+samples/
+*.json
+!package.json
+!package-lock.json
+!.vscode/*.json
+!tests/**/*.json
+*.m4a
+*.mp3
+*.wav
+*.aac
+*.flac
+*.ogg
+*.mp4
+*.mov
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+!tests/fixtures/**
+
+# ビルド成果物・依存
+node_modules/
+dist/
+test-results/
+playwright-report/
+coverage/
+
+# IDE・OS
+.idea/
+.vscode/
+.DS_Store
