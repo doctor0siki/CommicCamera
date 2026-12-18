@@ -9,6 +9,7 @@ import {
   swapShots,
   moveShot,
   quantize,
+  snapNew,
 } from '../../js/core/timing.js';
 
 /** 開始時刻・停止時間を指定して地点を並べる（移動時間は次の開始時刻から決まる） */
@@ -184,5 +185,31 @@ describe('moveShot：一覧の行のドラッグで並べ替える', () => {
     const s = three();
     moveShot(s.points, 1, 1);
     expect(shots(s.points)).toEqual([0.1, 0.5, 0.9]);
+  });
+});
+
+describe('snapNew：追加した地点（最後の地点）だけを、いちばん近い格子に吸い付ける', () => {
+  it('1つ目の地点は開始時刻をいちばん近い格子にする', () => {
+    const pts = [{ ...point(), hold: 0.6, travel: 0.5 }];
+    expect(snapNew(pts, 0.4, 0.5)).toBeCloseTo(0.5);
+    expect(snapNew(pts, 0.2, 0.5)).toBeCloseTo(0);
+  });
+  it('2つ目以降は前の地点の移動時間を変えて、いちばん近い格子に置く（他は動かない）', () => {
+    const s = make([0, 1.1], [0.6, 0.6]);
+    const fs = snapNew(s.points, s.firstStart, 0.5);
+    expect(fs).toBe(0);
+    expect(round(starts(s.points, fs))).toEqual([0, 1]);
+    expect(s.points[0].hold).toBe(0.6);
+  });
+  it('前の地点の停止中には入らない（次の格子へ送る）', () => {
+    const s = make([0, 1.2], [1.2, 0.6]);
+    const fs = snapNew(s.points, s.firstStart, 1);
+    expect(round(starts(s.points, fs))).toEqual([0, 2]);
+  });
+  it('8分音符（半拍）の細かさでも吸い付く', () => {
+    const beat = 60 / 180;
+    const s = make([0, 1.1], [0.6, 0.6]);
+    snapNew(s.points, s.firstStart, beat / 2);
+    expect(round(starts(s.points, s.firstStart))).toEqual([0, 1.167]);
   });
 });

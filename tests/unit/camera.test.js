@@ -1,16 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  point,
-  easing,
-  transition,
-  camera,
-  startTime,
-  cameraTotal,
-  cameraAt,
-  fitBeat,
-  W,
-  H,
-} from '../../js/core/camera.js';
+import { point, easing, transition, camera, startTime, cameraTotal, cameraAt, W, H } from '../../js/core/camera.js';
 
 describe('easing', () => {
   it.each(['smooth', 'linear', 'in', 'out', 'snap'])('%s は 0 で 0、1 で 1', (e) => {
@@ -95,19 +84,5 @@ describe('時刻の計算', () => {
     expect(cameraAt(pts, 0, 2)).not.toBe(pts[0]);
     expect(cameraAt(pts, 0, 100)).toBe(pts[2]);
     expect(cameraAt([], 0, 1)).toMatchObject(point());
-  });
-});
-
-describe('fitBeat', () => {
-  it('停止と移動の比率を保って、合計を拍の間隔にする', () => {
-    const p = { ...point(), hold: 0.6, travel: 0.2 };
-    fitBeat(p, 0.4);
-    expect(p.hold).toBeCloseTo(0.3);
-    expect(p.travel).toBeCloseTo(0.1);
-  });
-  it('合計が 0 なら全部を移動時間にする', () => {
-    const p = { ...point(), hold: 0, travel: 0 };
-    fitBeat(p, 0.5);
-    expect(p).toMatchObject({ hold: 0, travel: 0.5 });
   });
 });

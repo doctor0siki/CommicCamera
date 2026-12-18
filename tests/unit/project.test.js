@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { buildProject, parseProject } from '../../js/core/project.js';
 import { point } from '../../js/core/camera.js';
 
-const settings = { bpm: 120, beats: 4, autoBeat: false, metro: false, metroVolume: 30 };
+const settings = { bpm: 120, beats: 0.5, quantize: false, metro: false, metroVolume: 30 };
 
 describe('buildProject / parseProject', () => {
   it('保存した中身をそのまま読み戻せる', () => {
@@ -34,7 +34,18 @@ describe('buildProject / parseProject', () => {
       rotationEase: 'same',
       curve: 100,
     });
-    expect(p).toMatchObject({ bpm: 400, beats: 1, autoBeat: true, metroVolume: 100 });
+    expect(p).toMatchObject({ bpm: 400, beats: 1, quantize: true, metroVolume: 100 });
+  });
+
+  it('クオンタイズの細かさは 8分音符（0.5拍）〜4小節（16拍）を受け付ける', () => {
+    const base = { version: 2, image: 'data:image/png;base64,A', points: [] };
+    for (const beats of [0.5, 1, 2, 4, 8, 16]) expect(parseProject({ ...base, beats }).beats).toBe(beats);
+  });
+
+  it('古いファイルの「拍の間隔で追加」はクオンタイズの ON / OFF として読む', () => {
+    const base = { version: 2, image: 'data:image/png;base64,A', points: [] };
+    expect(parseProject({ ...base, autoBeat: false }).quantize).toBe(false);
+    expect(parseProject({ ...base, autoBeat: true }).quantize).toBe(true);
   });
 
   it('クリック音量は 300% まで残し、超えたら 300% にする', () => {

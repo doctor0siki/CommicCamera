@@ -16,7 +16,9 @@ test.describe('起動', () => {
     await expect(page.locator('#openImage')).toHaveText('画像を開く');
     await expect(page.locator('#pointTitle')).toHaveText('地点を選択');
     await expect(page.locator('#zoom')).toBeDisabled();
-    await expect(page.locator('#beatInfo')).toHaveText('0.333 秒 / 地点');
+    await expect(page.locator('#beatInfo')).toHaveText('格子 0.333 秒');
+    await expect(page.getByRole('button', { name: '4分音符' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#quantize')).toBeChecked();
   });
 
   test('既定BGMの名前はサーバーが渡すファイル名を使う', async ({ app: { page } }) => {
@@ -104,7 +106,7 @@ test.describe('画像', () => {
 });
 
 test.describe('キーフレーム', () => {
-  test('地図をクリックすると地点が増え、拍の間隔で並ぶ', async ({ app: { page } }) => {
+  test('地図をクリックすると地点が増え、いちばん近い拍に吸い付く', async ({ app: { page } }) => {
     await openImage(page);
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.5, 0.5);
@@ -113,14 +115,14 @@ test.describe('キーフレーム', () => {
     expect(r.map((x) => x[0])).toEqual(['1', '2', '3']);
     expect(r[0][2]).toBe('25% / 50%');
     expect(r[0][3]).toBe('350%');
-    // BPM 180・1拍 = 0.333 秒ごと
-    expect(await startTimes(page)).toEqual(['0.00 s', '0.33 s', '0.67 s']);
+    // 停止0.6＋移動0.5 = 1.1秒後を、BPM 180 の4分音符（0.333秒）の格子に吸い付ける
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s', '2.00 s']);
     await expect(page.locator('#mapInfo')).toContainText('3 地点');
   });
 
-  test('拍に合わせないときは停止0.6秒＋移動0.5秒で並ぶ', async ({ app: { page } }) => {
+  test('クオンタイズを外すと停止0.6秒＋移動0.5秒で並ぶ', async ({ app: { page } }) => {
     await openImage(page);
-    await page.locator('#autoBeat').uncheck();
+    await page.locator('#quantize').uncheck();
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.5, 0.5);
     await clickMap(page, 0.75, 0.5);
@@ -133,7 +135,7 @@ test.describe('キーフレーム', () => {
     await clickMap(page, 0.5, 0.5);
     await clickMap(page, 0.75, 0.5);
     await page.locator('#points tr').nth(1).getByRole('button', { name: '地点 2 を削除' }).click();
-    expect(await startTimes(page)).toEqual(['0.00 s', '0.67 s']);
+    expect(await startTimes(page)).toEqual(['0.00 s', '2.00 s']);
     await expect(page.locator('#status')).toHaveText('地点 2 を削除しました（他の地点の時刻を保持）');
   });
 
@@ -175,7 +177,7 @@ test.describe('タイミングの調整（前後の地点は動かない）', ()
   /** 拍に合わせず3地点を置く（0.00・1.10・2.20 秒） */
   async function threePoints(page) {
     await openImage(page);
-    await page.locator('#autoBeat').uncheck();
+    await page.locator('#quantize').uncheck();
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.5, 0.5);
     await clickMap(page, 0.75, 0.5);
@@ -316,34 +318,64 @@ test.describe('BPM', () => {
     const wave = () => page.locator('#wave').evaluate((c) => c.toDataURL());
     const before = await wave();
     await page.locator('#bpm').fill('120');
-    await expect(page.locator('#beatInfo')).toHaveText('0.500 秒 / 地点');
+    await expect(page.locator('#beatInfo')).toHaveText('格子 0.500 秒');
     expect(await wave()).not.toBe(before);
   });
 
-  test('全地点を曲の頭から1拍単位の近い拍にクオンタイズする', async ({ app: { page } }) => {
+  test('クオンタイズを ON にすると、全地点をいちばん近い格子にそろえる', async ({ app: { page } }) => {
     await openImage(page);
-    await page.locator('#autoBeat').uncheck();
+    await page.locator('#quantize').uncheck();
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.5, 0.5);
     await clickMap(page, 0.75, 0.5);
     expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
     await page.locator('#bpm').fill('120');
     await page.locator('#bpm').press('Enter');
-    await page.locator('#beats').selectOption('4');
-    await page.getByRole('button', { name: '全地点を拍にクオンタイズ' }).click();
-    // 地点間隔（4拍）ではなく、常に1拍（0.5秒）の格子にそろえる
+    await page.locator('#quantize').check();
     expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s', '2.00 s']);
-    await expect(page.locator('#status')).toHaveText('3 地点を最寄りの拍（120 BPM）にそろえました');
+    await expect(page.locator('#status')).toHaveText('3 地点を4分音符の格子（120 BPM）にそろえました');
+  });
+
+  test('クオンタイズを OFF にしても、そろえた地点はそのまま', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s']);
+    await page.locator('#quantize').uncheck();
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s']);
+    await clickMap(page, 0.5, 0.2);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s', '2.10 s']);
+  });
+
+  test('音符のボタンで格子の細かさを選ぶ', async ({ app: { page } }) => {
+    await openImage(page);
+    for (const [name, sec] of [
+      ['8分音符', '0.167'],
+      ['2分音符', '0.667'],
+      ['全音符', '1.333'],
+      ['2小節', '2.667'],
+      ['4小節', '5.333'],
+      ['4分音符', '0.333'],
+    ]) {
+      await page.getByRole('button', { name }).click();
+      await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#beatInfo')).toHaveText(`格子 ${sec} 秒`);
+    }
+    await page.getByRole('button', { name: '全音符' }).click();
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    // 1.1秒後にいちばん近い全音符（1.333秒）の格子
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.33 s']);
   });
 
   test('クオンタイズは Undo で元に戻せる', async ({ app: { page } }) => {
     await openImage(page);
-    await page.locator('#autoBeat').uncheck();
+    await page.locator('#quantize').uncheck();
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.75, 0.5);
     await page.locator('#bpm').fill('120');
     await page.locator('#bpm').press('Enter');
-    await page.getByRole('button', { name: '全地点を拍にクオンタイズ' }).click();
+    await page.locator('#quantize').check();
     expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s']);
     await page.locator('#undo').click();
     expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s']);
@@ -427,7 +459,7 @@ test.describe('プロジェクト', () => {
       rotationEase: 'same',
       curve: 0,
     });
-    expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, metro: true, metroVolume: 100 });
+    expect(json).toMatchObject({ bpm: 180, beats: 1, quantize: true, metro: true, metroVolume: 100 });
 
     await page.reload();
     await page.locator('#projectFile').setInputFiles(file);
@@ -459,7 +491,7 @@ test.describe('書き出し', () => {
     // 起動時に自動で読み込まれる既定 BGM を外して、地点の長さで書き出す
     await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
     await page.locator('#removeAudio').click();
-    await page.locator('#autoBeat').uncheck();
+    await page.locator('#quantize').uncheck();
     await clickMap(page, 0.3, 0.5);
     await page.locator('#hold').fill('0.3');
     await page.locator('#hold').press('Enter');
