@@ -105,6 +105,128 @@ test.describe('画像', () => {
   });
 });
 
+test.describe('地図の表示', () => {
+  test('ボタンで拡大・縮小し、「全体」で戻す', async ({ app: { page } }) => {
+    await openImage(page);
+    await expect(page.locator('#mapZoomText')).toHaveText('100%');
+    await page.locator('#mapZoomIn').click();
+    await expect(page.locator('#mapZoomText')).toHaveText('150%');
+    await page.locator('#mapFit').click();
+    await expect(page.locator('#mapZoomText')).toHaveText('100%');
+    await page.locator('#mapZoomOut').click();
+    await expect(page.locator('#mapZoomText')).toHaveText('75%');
+  });
+
+  test('拡大しても、クリックした所に地点が置かれる', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#mapZoomIn').click();
+    await page.locator('#mapZoomIn').click();
+    await expect(page.locator('#mapZoomText')).toHaveText('200%');
+    // 中央を中心に 200%：地図の右寄り 3/4 の所は、画像の 62.5% の所
+    await clickMap(page, 0.75, 0.5);
+    expect((await rows(page))[0][2]).toBe('63% / 50%');
+  });
+
+  test('⌘/Ctrl＋ホイールで表示を拡大し、地点の拡大率は変えない', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    const box = await page.locator('#map').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -200);
+    await page.keyboard.up('Control');
+    await expect(page.locator('#mapZoomText')).not.toHaveText('100%');
+    await expect(page.locator('#zoomN')).toHaveValue('350');
+  });
+
+  test('ホイールボタンのドラッグで表示を動かせる', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#mapZoomIn').click();
+    const box = await page.locator('#map').boundingBox();
+    const cx = box.x + box.width / 2,
+      cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: 'middle' });
+    await page.mouse.move(cx - 100, cy, { steps: 4 });
+    await page.mouse.up({ button: 'middle' });
+    await expect(page.locator('#points tr')).toHaveCount(0);
+    // 表示が左へ動いたので、地図の中央は画像の中央より右になる
+    await clickMap(page, 0.5, 0.5);
+    const x = parseInt((await rows(page))[0][2]);
+    expect(x).toBeGreaterThan(50);
+  });
+});
+
+test.describe('地図の上の Space', () => {
+  test('押して離すだけなら再生、押しながらドラッグなら表示の移動だけ', async ({ app: { page } }) => {
+    await openImage(page);
+    await openAudio(page, 4);
+    await page.locator('#mapZoomIn').click();
+    const box = await page.locator('#map').boundingBox();
+    const cx = box.x + box.width / 2,
+      cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.keyboard.down('Space');
+    await page.mouse.down();
+    await page.mouse.move(cx - 80, cy, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up('Space');
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
+    await expect(page.locator('#points tr')).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '一時停止');
+  });
+});
+
+test.describe('枠の回転', () => {
+  /** 中央の地点（320×180・350%）の回転つまみの画面上の位置 */
+  async function handleOf(page) {
+    const box = await page.locator('#map').boundingBox();
+    const k = 1280 / box.width,
+      cx = box.x + box.width / 2,
+      cy = box.y + box.height / 2;
+    // 枠の高さ（canvas 上）＝ 720 / 14 / 180 × 720。上辺からさらに 22px 外につまみ
+    const half = ((720 / 14 / 180) * 720) / 2 / k;
+    return { cx, cy, hx: cx, hy: cy - half - 22 };
+  }
+
+  test('枠のつまみをドラッグして回す', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    const { cx, cy, hx, hy } = await handleOf(page);
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    const rad = (20 * Math.PI) / 180;
+    await page.mouse.move(cx - 120 * Math.sin(rad), cy - 120 * Math.cos(rad), { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('#rotationN')).toHaveValue('20');
+    expect((await rows(page)).length).toBe(1);
+    // Undo 1回で戻る
+    await page.locator('#undo').click();
+    await expect(page.locator('#rotationN')).toHaveValue('0');
+  });
+
+  test('回転は ±30° まで、Shift で 5° 刻み', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    const { cx, cy, hx, hy } = await handleOf(page);
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 150, cy, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.locator('#rotationN')).toHaveValue('30');
+    await page.locator('#undo').click();
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    await page.keyboard.down('Shift');
+    const rad = (12 * Math.PI) / 180;
+    await page.mouse.move(cx + 120 * Math.sin(rad), cy - 120 * Math.cos(rad), { steps: 5 });
+    await page.keyboard.up('Shift');
+    await page.mouse.up();
+    await expect(page.locator('#rotationN')).toHaveValue('-10');
+  });
+});
+
 test.describe('キーフレーム', () => {
   test('地図をクリックすると地点が増え、いちばん近い拍に吸い付く', async ({ app: { page } }) => {
     await openImage(page);
