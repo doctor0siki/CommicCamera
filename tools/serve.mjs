@@ -67,7 +67,7 @@ createServer((req, res) => {
     res.writeHead(400);
     return res.end();
   }
-  if (path === '/default-bgm') {
+  if (path.endsWith('/default-bgm')) {
     const bgm = process.env.COMIC_CAMERA_BGM;
     if (!bgm) return notFound(res);
     return send(res, resolve(bgm), {

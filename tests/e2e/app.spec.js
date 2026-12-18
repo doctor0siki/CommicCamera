@@ -219,6 +219,8 @@ test.describe('書き出し', () => {
   test('動画ファイルを書き出す', async ({ app: { page } }) => {
     test.slow();
     await openImage(page);
+    // 起動時に自動で読み込まれる既定 BGM を外して、地点の長さで書き出す
+    await expect(page.locator('#defaultAudioStatus')).toHaveText('既定BGMを自動読込');
     await page.locator('#removeAudio').click();
     await page.locator('#autoBeat').uncheck();
     await clickMap(page, 0.3, 0.5);
