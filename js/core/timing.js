@@ -126,17 +126,55 @@ export function quantize(points, firstStart, beat) {
 }
 
 /**
- * 追加した地点（最後の地点）だけを、曲の頭から grid 秒ごとの格子のいちばん近い所に吸い付ける。
- * 2つ目以降は前の地点の移動時間で合わせ、前の地点の停止中には入れない。新しい1番の開始時刻を返す
+ * 再生位置 t に地点 p を入れる。他の地点の開始時刻は動かさない。
+ * - t に地点が既にあれば、その地点の後ろへ：最後なら停止＋移動のあと、途中なら次の地点との移動区間の真ん中
+ * - grid（秒）を渡すと、いちばん近い格子に吸い付ける
+ * - 前の地点の停止中に入るときは前の停止時間を縮め、次の地点までに収まらないときは p の停止時間を縮める
+ * @returns {{ok: boolean, index: number, firstStart: number}}
  */
-export function snapNew(points, firstStart, grid) {
-  const n = points.length;
-  if (!n) return firstStart;
-  if (n === 1) return Math.max(0, Math.round(firstStart / grid)) * grid;
+export function insertAt(points, firstStart, t, p, grid = 0) {
+  const snap = (x) => (grid ? Math.max(0, Math.round(x / grid)) * grid : Math.max(0, x));
+  if (!points.length) {
+    points.push(p);
+    return { ok: true, index: 0, firstStart: snap(t) };
+  }
   const s = starts(points, firstStart),
-    prev = points[n - 2],
-    target = s[n - 2] + prev.hold + prev.travel;
-  const k = Math.max(Math.round(target / grid), Math.ceil((s[n - 2] + prev.hold) / grid - EPS));
-  prev.travel = Math.max(0, k * grid - s[n - 2] - prev.hold);
-  return firstStart;
+    n = points.length,
+    at = (x) => s.findIndex((v) => Math.abs(v - x) < EPS);
+  let target = snap(t),
+    i = at(t) >= 0 ? at(t) : at(target);
+  if (i >= 0) {
+    const q = points[i];
+    if (i === n - 1) {
+      target = s[i] + q.hold + q.travel;
+      if (grid) target = Math.max(Math.round(target / grid), Math.ceil((s[i] + q.hold) / grid - EPS)) * grid;
+      if (target <= s[i] + EPS) target = s[i] + (grid || 0.5);
+    } else {
+      target = snap(s[i] + q.hold + q.travel / 2);
+      if (target <= s[i] + EPS || target >= s[i + 1] - EPS) return { ok: false, index: -1, firstStart };
+    }
+  }
+  // target の直前の地点（無ければ -1）
+  const k = s.findLastIndex((v) => v < target - EPS);
+  if (k < 0) {
+    const gap = s[0] - target;
+    p.hold = Math.min(p.hold, gap);
+    p.travel = gap - p.hold;
+    points.unshift(p);
+    return { ok: true, index: 0, firstStart: target };
+  }
+  const prev = points[k],
+    d = target - s[k];
+  if (d >= prev.hold) prev.travel = d - prev.hold;
+  else {
+    prev.hold = d;
+    prev.travel = 0;
+  }
+  if (k < n - 1) {
+    const gap = s[k + 1] - target;
+    p.hold = Math.min(p.hold, gap);
+    p.travel = gap - p.hold;
+  }
+  points.splice(k + 1, 0, p);
+  return { ok: true, index: k + 1, firstStart };
 }

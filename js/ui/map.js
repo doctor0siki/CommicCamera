@@ -1,11 +1,11 @@
 // 地図（カメラ経路）の操作：クリックで地点追加・ドラッグで移動・つまみで回転・ホイールで拡大率、
 // ⌘/Ctrl＋ホイールやボタンで表示の拡大、Space＋ドラッグ・ホイールボタンのドラッグで表示の移動
-import { $ } from '../dom.js';
+import { $, setStatus } from '../dom.js';
 import { state } from '../state.js';
 import { clamp } from '../core/util.js';
 import { point } from '../core/camera.js';
-import { snapNew } from '../core/timing.js';
-import { ready, cameraOf, sync, pause, select, update, beatInterval } from '../app.js';
+import { insertAt } from '../core/timing.js';
+import { ready, cameraOf, sync, pause, select, update, beatInterval, seekTo, startTimeOf } from '../app.js';
 import { map, mapRect, mapScale, mapDraw, rotateHandle } from '../render.js';
 import { historyBegin, historyEnd, historyGroupKey } from '../history.js';
 
@@ -113,13 +113,24 @@ export function bindMap() {
       state.drag = state.selected;
       sync();
     } else {
-      // 新しい地点は、選んでいる地点と同じ拡大率（無ければ 350%）
-      const z = points[state.selected]?.z || 350;
-      if (!points.length) state.firstStart = state.current;
-      points.push(point(q.x, q.y, z));
+      // 新しい地点は、選んでいる地点と同じ拡大率（無ければ 350%）で、再生位置（赤い線）の時刻に入れる。
       // クオンタイズが ON なら、いちばん近い格子に吸い付ける
-      if ($('quantize').checked) state.firstStart = snapNew(points, state.firstStart, beatInterval());
-      select(points.length - 1);
+      const z = points[state.selected]?.z || 350,
+        r = insertAt(
+          points,
+          state.firstStart,
+          state.current,
+          point(q.x, q.y, z),
+          $('quantize').checked ? beatInterval() : 0,
+        );
+      if (!r.ok) {
+        setStatus('この時刻には地点を入れられません（前後の地点と重なります）。再生位置をずらしてください');
+        return;
+      }
+      state.firstStart = r.firstStart;
+      select(r.index);
+      // 再生位置を入れた地点へ（続けてクリックすると、その後ろに足していける）
+      seekTo(startTimeOf(r.index), false);
       state.drag = state.selected;
     }
     map.setPointerCapture(e.pointerId);
