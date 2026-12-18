@@ -57,25 +57,23 @@ describe('transition', () => {
 });
 
 describe('camera', () => {
-  it('100% なら画像全体が収まり、中心に固定される', () => {
+  it('中心は置いた位置のまま（押し戻さない）。枠は画像の外へはみ出せる', () => {
     const c = camera(point(0.1, 0.9, 100), W, H);
-    expect(c).toMatchObject({ x: 0.5, y: 0.5, scale: 1, rad: 0 });
+    expect(c).toMatchObject({ x: 0.1, y: 0.9, scale: 1, rad: 0 });
   });
-  it('拡大すると、画像の外が映らない範囲に中心を収める', () => {
+  it('拡大していても、画像の端に置ける', () => {
     const c = camera(point(0, 1, 200), W, H);
-    expect(c.x).toBeCloseTo(0.25);
-    expect(c.y).toBeCloseTo(0.75);
+    expect(c).toMatchObject({ x: 0, y: 1, scale: 2 });
   });
-  it('角度をつけても中心の制限は角度0と同じ（回転した枠は画像の外へはみ出せる）', () => {
-    const p = { ...point(0, 1, 200), r: 20 };
-    const c = camera(p, W, H);
-    expect(c.x).toBeCloseTo(0.25);
-    expect(c.y).toBeCloseTo(0.75);
+  it('角度をつけても、画像の端に置ける', () => {
+    const c = camera({ ...point(0, 1, 200), r: 20 }, W, H);
+    expect(c.x).toBe(0);
+    expect(c.y).toBe(1);
     expect(c.rad).toBeCloseTo((20 * Math.PI) / 180);
   });
-  it('角度をつけても 100% なら中心に固定される', () => {
-    const c = camera({ ...point(0.1, 0.9, 100), r: -15 }, W, H);
-    expect(c).toMatchObject({ x: 0.5, y: 0.5 });
+  it('中心は画像の中（0〜1）に収める', () => {
+    const c = camera(point(-0.5, 1.5, 200), W, H);
+    expect(c).toMatchObject({ x: 0, y: 1 });
   });
 });
 
