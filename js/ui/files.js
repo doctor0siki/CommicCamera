@@ -46,7 +46,7 @@ function loadImage(src, ps) {
   });
 }
 
-const IMAGE_LOCKED = ['openImage', 'replaceImage', 'loadProject', 'export'];
+const IMAGE_LOCKED = ['openImage', 'mapEmpty', 'loadProject', 'export'];
 
 /** 地点・BGM・再生位置を保ったまま画像だけ差し替える */
 async function replaceEditingImage(file) {
@@ -186,7 +186,7 @@ export async function loadDefaultAudio() {
 }
 
 export function bindFiles() {
-  $('openImage').onclick = $('replaceImage').onclick = () => {
+  $('openImage').onclick = $('mapEmpty').onclick = () => {
     if (!state.exporting && !state.imageReplacing) $('imageFile').click();
   };
   $('imageFile').onchange = async (e) => {

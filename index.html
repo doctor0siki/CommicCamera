@@ -3,224 +3,445 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Comic Camera v1.9 — BGM同期</title>
+    <!-- 外部へ通信させない（画像・音源をブラウザの外へ出さない）。1ファイル版ではビルドがハッシュ付きに置き換える -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Comic Camera</title>
     <link rel="stylesheet" href="css/style.css" />
   </head>
   <body>
-    <header>
-      <h1>COMIC <b>CAMERA</b></h1>
-      <small>v1.9 / BGM同期エディション</small>
-      <div style="flex: 1"></div>
-      <button id="openImage" title="キーフレームとBGMを保持して画像を変更">画像を差し替え</button
-      ><button id="undo" title="⌘Z / Ctrl+Z" disabled>↶ Undo</button
-      ><button id="redo" title="⌘Y / ⌘⇧Z" disabled>↷ Redo</button><button id="saveProject">プロジェクト保存</button
-      ><button id="loadProject">プロジェクト読込</button
-      ><input type="file" id="imageFile" accept="image/*" hidden /><input
-        type="file"
-        id="projectFile"
-        accept=".json,application/json"
-        hidden
-      />
-      <div id="status" role="status"></div>
-      <div id="alert" role="alert" hidden></div>
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <circle cx="9" cy="10" r="2" />
+        <path d="m21 16-5-5-9 9" />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+      </symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24">
+        <path d="m15 14 5-5-5-5" />
+        <path d="M20 9H9a5 5 0 0 0 0 10h3" />
+      </symbol>
+      <symbol id="i-save" viewBox="0 0 24 24">
+        <path d="M12 4v11" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M5 20h14" />
+      </symbol>
+      <symbol id="i-open" viewBox="0 0 24 24">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+      </symbol>
+      <symbol id="i-film" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="i-move" viewBox="0 0 24 24">
+        <path d="M12 3v18M3 12h18" />
+        <path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M10 11v6M14 11v6" />
+        <path d="M6 7l1 13h10l1-13M9 7V4h6v3" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path class="fill" d="M8 5v14l11-7Z" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <rect class="fill" x="6" y="5" width="4" height="14" rx="1" />
+        <rect class="fill" x="14" y="5" width="4" height="14" rx="1" />
+      </symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect class="fill" x="6" y="6" width="12" height="12" rx="1.5" /></symbol>
+      <symbol id="i-rewind" viewBox="0 0 24 24">
+        <path d="M6 5v14" />
+        <path class="fill" d="M18 5v14L8 12Z" />
+      </symbol>
+      <symbol id="i-music" viewBox="0 0 24 24">
+        <path d="M9 18V5l11-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="17" cy="16" r="3" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="i-magnet" viewBox="0 0 24 24">
+        <path d="M6 3v8a6 6 0 0 0 12 0V3" />
+        <path d="M6 7h4M14 7h4" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="12" height="12" rx="2" />
+        <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+      </symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      </symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24">
+        <path d="M12 3v18" />
+        <path class="fill" d="M12 3l6 4-6 4Z" />
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <h1 class="brand">Comic <b>Camera</b></h1>
+      <div class="topbar-group">
+        <button id="undo" class="icon-btn" title="元に戻す（⌘Z / Ctrl+Z）" aria-label="元に戻す" disabled>
+          <svg><use href="#i-undo" /></svg>
+        </button>
+        <button id="redo" class="icon-btn" title="やり直す（⌘Y・⌘⇧Z / Ctrl+Y）" aria-label="やり直す" disabled>
+          <svg><use href="#i-redo" /></svg>
+        </button>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="topbar-group">
+        <button id="openImage" title="地点・BGM・再生位置を保ったまま画像を変えます">
+          <svg><use href="#i-image" /></svg><span id="openImageLabel">画像を開く</span>
+        </button>
+        <button id="loadProject" title="保存したプロジェクト（.json）を開きます">
+          <svg><use href="#i-open" /></svg>プロジェクト読込
+        </button>
+        <button id="saveProject" title="画像・地点・BGMを1つのファイルに保存します">
+          <svg><use href="#i-save" /></svg>プロジェクト保存
+        </button>
+        <button id="openExport" class="primary">
+          <svg><use href="#i-film" /></svg>書き出し
+        </button>
+      </div>
+      <input type="file" id="imageFile" accept="image/*" hidden />
+      <input type="file" id="projectFile" accept=".json,application/json" hidden />
     </header>
-    <main>
-      <section class="panel map-panel">
-        <h2>01 / カメラ経路</h2>
-        <div class="bar">
-          <button id="addMode" class="active">＋ クリックで地点追加</button><button id="moveMode">選択地点を移動</button
-          ><button id="clear">全地点クリア</button><button id="replaceImage" class="primary">画像を差し替え</button>
+
+    <main class="workspace">
+      <!-- 左：カメラ経路 -->
+      <section class="panel map-panel" aria-labelledby="mapTitle">
+        <div class="panel-head">
+          <h2 id="mapTitle">カメラ経路</h2>
+          <div class="segmented" role="group" aria-label="クリックしたときの動き">
+            <button id="addMode" class="active" title="画像をクリックして地点を追加">
+              <svg><use href="#i-plus" /></svg>地点を追加
+            </button>
+            <button id="moveMode" title="画像をクリックして選択地点を移動">
+              <svg><use href="#i-move" /></svg>移動
+            </button>
+          </div>
+          <button id="clear" class="ghost danger-text" title="すべての地点を消します">全地点クリア</button>
         </div>
-        <canvas id="map" width="1280" height="720"></canvas>
-        <div id="mapInfo"></div>
-        <p class="muted">
-          画像上をクリックして地点を追加。番号をドラッグして移動。マウスホイールで選択地点の拡大・縮小。黄色い枠が実際に映る範囲です。
+        <div class="stage">
+          <canvas id="map" width="1280" height="720" aria-label="カメラ経路の地図"></canvas>
+          <button id="mapEmpty" class="stage-empty" type="button">
+            <svg><use href="#i-image" /></svg>
+            <span><b>漫画の画像を開く</b><small>クリックしてファイルを選びます</small></span>
+          </button>
+        </div>
+        <p id="mapInfo" class="hint"></p>
+        <p class="hint">クリックで地点を追加・番号をドラッグで移動・ホイールで拡大率。青い枠が映る範囲です。</p>
+      </section>
+
+      <!-- 中央：プレビュー -->
+      <section class="panel preview-panel" aria-labelledby="previewTitle">
+        <div class="panel-head"><h2 id="previewTitle">プレビュー</h2></div>
+        <div class="stage stage-video"><canvas id="preview" width="1280" height="720"></canvas></div>
+        <div class="transport">
+          <button id="rewind" class="icon-btn" title="先頭に戻る" aria-label="先頭に戻る">
+            <svg><use href="#i-rewind" /></svg>
+          </button>
+          <button id="play" class="play-btn" title="再生・一時停止（Space）" aria-label="再生">
+            <svg><use href="#i-play" /></svg>
+          </button>
+          <button id="stop" class="icon-btn" title="停止して先頭へ" aria-label="停止">
+            <svg><use href="#i-stop" /></svg>
+          </button>
+          <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="再生位置" />
+          <span id="clock" class="timecode">0.00 / 0.00 秒</span>
+        </div>
+      </section>
+
+      <!-- 右：設定 -->
+      <aside class="panel inspector" aria-label="設定">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tabPoint" aria-controls="panePoint" aria-selected="true">地点</button>
+          <button role="tab" id="tabAudio" aria-controls="paneAudio" aria-selected="false" tabindex="-1">BGM</button>
+        </div>
+
+        <div id="panePoint" role="tabpanel" aria-labelledby="tabPoint" class="pane">
+          <div class="pane-head">
+            <span id="pointTitle" class="badge">地点を選択</span>
+            <div class="btn-row">
+              <button id="up" class="icon-btn" title="前の地点とカメラの中身を入れ替え" aria-label="順序を前へ">
+                <svg><use href="#i-left" /></svg>
+              </button>
+              <button id="down" class="icon-btn" title="次の地点とカメラの中身を入れ替え" aria-label="順序を後ろへ">
+                <svg><use href="#i-right" /></svg>
+              </button>
+              <button id="duplicate" class="icon-btn" title="地点を複製" aria-label="地点を複製">
+                <svg><use href="#i-copy" /></svg>
+              </button>
+              <button id="fit" class="icon-btn" title="選択地点を全景に戻す" aria-label="選択地点を全景に戻す">
+                <svg><use href="#i-fit" /></svg>
+              </button>
+              <button id="remove" class="icon-btn danger-text" title="地点を削除" aria-label="地点を削除">
+                <svg><use href="#i-trash" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <fieldset>
+            <legend>カメラ</legend>
+            <label class="field">
+              <span>拡大率 <small>100% = 画像全体</small></span>
+              <span class="range"
+                ><input type="range" id="zoom" min="100" max="1000" step="5" value="100" aria-label="拡大率" /><span
+                  class="num"
+                  ><input
+                    type="number"
+                    id="zoomN"
+                    min="100"
+                    max="1000"
+                    step="5"
+                    value="100"
+                    aria-label="拡大率（%）"
+                  />%</span
+                ></span
+              >
+            </label>
+            <label class="field">
+              <span>回転 <small>カメラの傾き</small></span>
+              <span class="range"
+                ><input type="range" id="rotation" min="-30" max="30" value="0" aria-label="回転" /><span class="num"
+                  ><input type="number" id="rotationN" min="-30" max="30" value="0" aria-label="回転（°）" />°</span
+                ></span
+              >
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>タイミング <small>変えても他の地点は動きません</small></legend>
+            <div class="grid2">
+              <label class="field"
+                ><span>停止時間（秒）</span><input type="number" id="hold" min="0" max="120" step="0.1" value="0.6"
+              /></label>
+              <label class="field"
+                ><span>次の地点まで（秒）</span
+                ><input type="number" id="travel" min="0" max="3600" step="0.1" value="0.5"
+              /></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>動き <small>この地点から次の地点まで</small></legend>
+            <label class="field"
+              ><span>移動の緩急</span
+              ><select id="ease">
+                <option value="smooth">スムーズ（加速 → 減速）</option>
+                <option value="linear">一定速度</option>
+                <option value="in">徐々に加速</option>
+                <option value="out">徐々に減速</option>
+                <option value="cut">瞬間切替</option>
+                <option value="snap">急加速・急停止</option>
+              </select></label
+            >
+            <div class="grid2">
+              <label class="field"
+                ><span>ズームの緩急</span
+                ><select id="zoomEase"></select
+              ></label>
+              <label class="field"
+                ><span>回転の緩急</span
+                ><select id="rotationEase"></select
+              ></label>
+            </div>
+            <label class="field">
+              <span>経路のカーブ <small>− 左 / ＋ 右</small></span>
+              <span class="range"
+                ><input
+                  type="range"
+                  id="curve"
+                  min="-100"
+                  max="100"
+                  step="5"
+                  value="0"
+                  aria-label="経路のカーブ"
+                /><span class="num"
+                  ><input
+                    type="number"
+                    id="curveN"
+                    min="-100"
+                    max="100"
+                    step="5"
+                    value="0"
+                    aria-label="経路のカーブ（値）"
+                /></span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
+
+        <div id="paneAudio" role="tabpanel" aria-labelledby="tabAudio" class="pane" hidden>
+          <fieldset>
+            <legend>BGM</legend>
+            <label class="field">
+              <span>音量</span>
+              <span class="range"
+                ><input type="range" id="volume" min="0" max="100" value="100" aria-label="音量" /><span
+                  id="volText"
+                  class="num-text"
+                  >100%</span
+                ></span
+              >
+            </label>
+            <label class="field"
+              ><span>音源の開始位置（秒）</span><input id="audioOffset" type="number" min="0" step="0.01" value="0"
+            /></label>
+            <label class="check"><input type="checkbox" id="audioLength" checked /> 動画の長さを BGM に合わせる</label>
+            <label class="check"><input type="checkbox" id="includeAudio" checked /> 書き出しに BGM を含める</label>
+            <p id="audioInfo" class="hint">BGMを読み込むと波形が表示されます。</p>
+            <p id="defaultAudioStatus" class="hint"></p>
+          </fieldset>
+          <fieldset>
+            <legend>クリック音 <small>試聴だけ・動画には入りません</small></legend>
+            <label class="check"><input type="checkbox" id="metro" checked /> BPM のクリック音を鳴らす</label>
+            <label class="field">
+              <span>クリック音量</span>
+              <span class="range"
+                ><input type="range" id="metroVolume" min="0" max="100" value="45" aria-label="クリック音量" /><span
+                  id="metroVolText"
+                  class="num-text"
+                  >45%</span
+                ></span
+              >
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>タイムライン</legend>
+            <label class="check"
+              ><input type="checkbox" id="seekPlay" checked /> クリックした位置からすぐ再生する</label
+            >
+          </fieldset>
+        </div>
+      </aside>
+
+      <!-- 下：タイムライン -->
+      <section class="panel timeline" aria-labelledby="timelineTitle">
+        <div class="timeline-bar">
+          <h2 id="timelineTitle" class="visually-hidden">タイムライン</h2>
+          <div class="tl-group">
+            <button id="openAudio">
+              <svg><use href="#i-music" /></svg>BGMを開く
+            </button>
+            <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg" hidden />
+            <span id="audioName" class="file-chip">未設定</span>
+            <button id="removeAudio" class="icon-btn" title="BGMを外す" aria-label="BGMを外す" disabled>
+              <svg><use href="#i-x" /></svg>
+            </button>
+          </div>
+          <div class="tl-divider"></div>
+          <div class="tl-group">
+            <label class="inline">BPM <input type="number" id="bpm" min="20" max="400" step="0.1" value="180" /></label>
+            <label class="inline"
+              >地点間隔
+              <select id="beats">
+                <option value="1">1拍</option>
+                <option value="2">2拍</option>
+                <option value="4">4拍（1小節）</option>
+                <option value="8">8拍（2小節）</option>
+                <option value="16">16拍（4小節）</option>
+              </select></label
+            >
+            <span id="beatInfo" class="muted-chip"></span>
+            <label class="inline check"
+              ><input type="checkbox" id="autoBeat" checked /> 新しい地点を拍の間隔で追加</label
+            >
+          </div>
+          <div class="tl-spacer"></div>
+          <div class="tl-group">
+            <button id="quantize" aria-label="全地点を拍にクオンタイズ">
+              <svg><use href="#i-magnet" /></svg>拍にクオンタイズ
+            </button>
+            <button id="stamp" disabled>
+              <svg><use href="#i-pin" /></svg>再生位置を開始時刻に
+            </button>
+          </div>
+          <span id="beatStatus" class="visually-hidden" role="status"></span>
+        </div>
+        <canvas id="wave" width="1600" height="120" aria-label="波形タイムライン"></canvas>
+        <p class="hint tl-legend">
+          <i class="lg lg-beat"></i>拍 <i class="lg lg-key"></i>地点の開始時刻 <i class="lg lg-head"></i>再生位置
+          ・クリックでその位置へ ・Space で再生 / 一時停止
         </p>
-      </section>
-      <section class="panel preview-panel">
-        <h2>02 / カメラプレビュー</h2>
-        <canvas id="preview" width="1280" height="720"></canvas>
-        <div class="bar">
-          <button id="rewind" title="0秒に戻る" aria-label="先頭に戻る">⏮ 先頭</button><button id="play">▶ 再生</button
-          ><button id="stop">■ 停止</button><input type="range" id="scrub" min="0" max="1" step="0.01" value="0" /><span
-            id="clock"
-            class="chip"
-            >0.00 / 0.00 秒</span
-          >
-        </div>
-      </section>
-      <section class="panel timeline-panel">
-        <h2>
-          03 / BGM・波形タイムライン <span class="muted">｜ Space: 再生 / 一時停止 ｜ ⌘Z: Undo / ⌘Y・⌘⇧Z: Redo</span>
-        </h2>
-        <canvas id="wave" width="1400" height="120"></canvas>
-        <div class="bar audioTools">
-          <button id="openAudio" class="primary">♫ BGMを開く</button
-          ><input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg" hidden /><button
-            id="audioRewind"
-            title="0秒に戻る"
-          >
-            ⏮ 先頭</button
-          ><button id="audioPlay" disabled>▶ BGM / プレビュー再生</button
-          ><button id="removeAudio" disabled>BGMを外す</button><span id="audioName" class="chip">未設定</span
-          ><span id="defaultAudioStatus" class="muted"></span
-          ><label
-            >音量 <input type="range" id="volume" min="0" max="100" value="100" /><span id="volText">100%</span></label
-          ><label>音源開始位置（秒） <input id="audioOffset" type="number" min="0" step="0.01" value="0" /></label
-          ><label><input type="checkbox" id="audioLength" checked /> 動画尺をBGMに合わせる</label
-          ><label><input type="checkbox" id="includeAudio" checked /> 書き出しにBGMを含める</label>
-        </div>
-        <div class="bar audioTools" style="padding: 9px; background: #222630; border-radius: 7px">
-          <label>BPM <input type="number" id="bpm" min="20" max="400" step="0.1" value="180" /></label
-          ><label
-            >地点間隔
-            <select id="beats">
-              <option value="1">1拍</option>
-              <option value="2">2拍</option>
-              <option value="4">4拍（1小節）</option>
-              <option value="8">8拍（2小節）</option>
-              <option value="16">16拍（4小節）</option>
-            </select></label
-          ><label><input type="checkbox" id="autoBeat" checked /> 新規地点を拍間隔で追加</label
-          ><button id="quantize">全地点を拍にクオンタイズ</button><span id="beatInfo" class="chip"></span
-          ><span id="beatStatus" class="muted" role="status"></span>
-        </div>
-        <div class="bar">
-          <label><input type="checkbox" id="metro" checked /> BPMクリック音</label
-          ><label
-            >クリック音量 <input type="range" id="metroVolume" min="0" max="100" value="45" style="width: 90px" /><span
-              id="metroVolText"
-              >45%</span
-            ></label
-          ><small>試聴専用・動画には入りません</small
-          ><label><input type="checkbox" id="seekPlay" checked /> タイムラインをクリックした位置から即再生</label>
-        </div>
-        <div class="bar">
-          <span id="audioInfo" class="muted">BGMを読み込むと波形が表示されます。</span
-          ><button id="stamp" disabled>再生位置を選択地点の開始時刻にする</button>
-        </div>
-        <small
-          >カメラ地点が0件でもBGMを再生できます。波形をクリックしてその位置から再生（チェックを外すと移動のみ）。青い縦線はBPMの拍です。黄色の番号はカメラ地点の開始時刻。BGMの尺を使う場合、カメラの経路終了後は最終画面を保持します。経路が長い場合は曲の終わりで終了します。</small
-        >
-      </section>
-      <section class="panel list-panel">
-        <h2>04 / キーフレーム一覧</h2>
-        <div class="tablewrap">
-          <table>
-            <thead>
-              <tr>
-                <th>地点</th>
-                <th>開始時刻 ✎</th>
-                <th>X / Y</th>
-                <th>拡大率</th>
-                <th>回転</th>
-                <th>停止</th>
-                <th>移動</th>
-                <th>緩急</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody id="points"></tbody>
-          </table>
-        </div>
-        <div class="bar">
-          <button id="duplicate">地点を複製</button><button id="fit">選択地点を全景に戻す</button
-          ><span class="muted"
-            >開始時刻をダブルクリックで編集（Enterで確定・Escで取消）。開始時刻・停止・移動を変えても、削除しても、他の地点の開始時刻は動きません（前後の地点を追い越す値は受け付けません）。1番の開始時刻も編集できます（その前は1番の画面を保持）。最後の地点の移動時間は無視します。</span
-          >
-        </div>
-      </section>
-      <section class="panel inspector-panel">
-        <h2>地点設定</h2>
-        <div class="bar">
-          <span id="pointTitle" class="chip">地点を選択</span><button id="up">← 順序</button
-          ><button id="down">順序 →</button><button id="remove">削除</button>
-        </div>
-        <div class="controls">
-          <label class="wide"
-            >拡大率（100% = 画像全体が収まる）
-            <div class="range">
-              <input type="range" id="zoom" min="100" max="1000" step="5" value="100" /><input
-                type="number"
-                id="zoomN"
-                min="100"
-                max="1000"
-                step="5"
-                value="100"
-              />%
-            </div></label
-          ><label class="wide"
-            >回転（カメラの傾き）
-            <div class="range">
-              <input type="range" id="rotation" min="-30" max="30" value="0" /><input
-                type="number"
-                id="rotationN"
-                min="-30"
-                max="30"
-                value="0"
-              />°
-            </div></label
-          ><label>停止時間（秒）<input type="number" id="hold" min="0" max="120" step="0.1" value="0.6" /></label
-          ><label>次の地点まで（秒）<input type="number" id="travel" min="0" max="3600" step="0.1" value="0.5" /></label
-          ><label class="wide"
-            >移動の緩急<select id="ease">
-              <option value="smooth">スムーズ（加速 → 減速）</option>
-              <option value="linear">一定速度</option>
-              <option value="in">徐々に加速</option>
-              <option value="out">徐々に減速</option>
-              <option value="cut">瞬間切替</option>
-              <option value="snap">急加速・急停止</option>
-            </select></label
-          >
-          <label>ズームの緩急<select id="zoomEase"></select></label
-          ><label>回転の緩急<select id="rotationEase"></select></label>
-          <label class="wide"
-            >移動経路のカーブ（−100 左側 / ＋100 右側）
-            <div class="range">
-              <input type="range" id="curve" min="-100" max="100" step="5" value="0" /><input
-                type="number"
-                id="curveN"
-                min="-100"
-                max="100"
-                step="5"
-                value="0"
-              /></div
-          ></label>
-          <p class="muted wide">
-            緩急とカーブは選択地点から次の地点への移動に適用。回転角・拡大率は各地点で指定します。画像上の黄色い経路でカーブを確認できます。
-          </p>
-        </div>
-      </section>
-      <section class="panel full export-panel">
-        <h2>05 / 動画を書き出す</h2>
-        <div class="bar">
-          <label
-            >解像度
-            <select id="res">
-              <option value="1920">1080p</option>
-              <option value="1280">720p</option>
-              <option value="3840">4K</option>
-            </select></label
-          ><label
-            >FPS
-            <select id="fps">
-              <option>30</option>
-              <option>60</option>
-              <option>24</option>
-            </select></label
-          ><button id="export" class="primary">動画を書き出す</button><button id="cancel" hidden>中止</button
-          ><span id="format" class="chip"></span>
-        </div>
-        <progress id="progress" max="1" value="0"></progress
-        ><small
-          >ブラウザで対応していれば MP4（H.264、BGM付きはAAC）、非対応なら
-          WebM。BGM付きの場合は音声対応の形式を自動選択。書き出し中はこのタブを表示したままにしてください。</small
-        >
+
+        <details class="keyframes" open>
+          <summary>キーフレーム一覧 <small>開始時刻はダブルクリックで編集（Enter で確定・Esc で取消）</small></summary>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>地点</th>
+                  <th>開始時刻</th>
+                  <th>X / Y</th>
+                  <th>拡大率</th>
+                  <th>回転</th>
+                  <th>停止</th>
+                  <th>移動</th>
+                  <th>緩急</th>
+                  <th><span class="visually-hidden">操作</span></th>
+                </tr>
+              </thead>
+              <tbody id="points"></tbody>
+            </table>
+          </div>
+        </details>
       </section>
     </main>
-    <footer>
-      ローカル処理のみ。画像・音源は外部へ送信しません。画像を差し替えても地点・BGM・再生位置を保持します。拡大・回転時は画像外が黒く映る場合があります。
+
+    <footer class="footnote">
+      画像・音源はこのブラウザの中だけで処理し、外部へ送信しません。拡大・回転すると画像の外が黒く映ることがあります。
     </footer>
+
+    <dialog id="exportDialog" aria-labelledby="exportTitle">
+      <form method="dialog" class="dialog-body">
+        <div class="dialog-head">
+          <h2 id="exportTitle">動画を書き出す</h2>
+          <button id="closeExport" class="icon-btn" value="close" aria-label="閉じる">
+            <svg><use href="#i-x" /></svg>
+          </button>
+        </div>
+        <div class="grid2">
+          <label class="field"
+            ><span>解像度</span
+            ><select id="res">
+              <option value="1920">1080p（1920 × 1080）</option>
+              <option value="1280">720p（1280 × 720）</option>
+              <option value="3840">4K（3840 × 2160）</option>
+            </select></label
+          >
+          <label class="field"
+            ><span>フレームレート</span
+            ><select id="fps">
+              <option value="30">30 fps</option>
+              <option value="60">60 fps</option>
+              <option value="24">24 fps</option>
+            </select></label
+          >
+        </div>
+        <p class="hint">
+          形式：<span id="format" class="muted-chip"></span>
+          実際の長さの時間をかけて録画します。書き出し中はこのタブを表示したままにしてください。
+        </p>
+        <progress id="progress" max="1" value="0"></progress>
+        <div class="dialog-actions">
+          <button id="cancel" type="button" hidden>中止</button>
+          <button id="export" type="button" class="primary">
+            <svg><use href="#i-film" /></svg>書き出し開始
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toasts">
+      <div id="status" role="status" class="toast"></div>
+      <div id="alert" role="alert" class="toast toast-alert" hidden></div>
+    </div>
+
     <script type="module" src="js/main.js"></script>
   </body>
 </html>

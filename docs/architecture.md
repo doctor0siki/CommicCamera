@@ -4,11 +4,11 @@
 
 ```
 index.html            画面の骨組み（開発用。css/ と js/ を読み込む）
-css/style.css         見た目
+css/style.css         見た目（色・余白などのトークンは :root にまとめ、Canvas の色もここから読む）
 js/
   main.js             起動：各パネルの操作をつなぐ
   state.js            編集中の状態（state）と BGM の状態（audio）
-  dom.js              $()・お知らせ欄
+  dom.js              $()・お知らせ（トースト）と警告
   app.js              画面全体の描き直し（sync）・再生・シーク・時刻の計算の入口
   render.js           Canvas の描画（プレビュー・地図・波形）
   audio.js            BGM の読み込みと再生
@@ -25,8 +25,9 @@ js/
     keyframes.js      キーフレーム一覧と地点設定
     timeline.js       再生操作・BGM・波形・BPM・クリック音
     files.js          画像の差し替え・プロジェクトの保存と読込・既定 BGM
-    export.js         動画の書き出し
+    export.js         動画の書き出し（ダイアログ）
     shortcuts.js      キーボード操作
+    tabs.js           右の設定パネルのタブ（地点 / BGM）
 tools/
   serve.mjs           開発・テスト用のサーバー（127.0.0.1 のみ）
   build.mjs           配布用の1ファイル版を作る

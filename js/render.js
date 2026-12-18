@@ -11,10 +11,40 @@ export const wave = $('wave');
 const mc = map.getContext('2d');
 const wc = wave.getContext('2d');
 
+/** Canvas の色。css/style.css のトークンを読む（色は CSS の1か所で決める） */
+let colors;
+function theme() {
+  if (colors) return colors;
+  const css = getComputedStyle(document.documentElement),
+    v = (name) => css.getPropertyValue(name).trim();
+  colors = {
+    map: v('--canvas-map'),
+    wave: v('--canvas-wave'),
+    waveLine: v('--wave'),
+    grid: v('--grid'),
+    accent: v('--accent'),
+    keyframe: v('--keyframe'),
+    playhead: v('--playhead'),
+    beat: v('--beat'),
+    text: v('--text-muted'),
+    surface: v('--surface'),
+    video: v('--video'),
+    font: v('--font'),
+  };
+  return colors;
+}
+
+/** #rrggbb に透明度をつける */
+function alpha(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 /** canvas c に、カメラ p で映した画像を描く */
 export function drawFrame(c, p) {
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#000';
+  // 動画の背景（画像の外）は黒のまま。書き出す映像の色はテーマに合わせない
+  ctx.fillStyle = theme().video;
   ctx.fillRect(0, 0, c.width, c.height);
   if (!ready() || !p) return;
   const { img } = state;
@@ -38,30 +68,30 @@ export function mapRect() {
   return { x: (map.width - w) / 2, y: (map.height - h) / 2, w, h };
 }
 
-/** 地図：画像・経路・映る範囲（黄色い枠）・地点の番号を描く */
+/** 地図：画像・経路・映る範囲（青い枠）・地点の番号を描く */
 export function mapDraw(p = state.points[state.selected]) {
   const { img, points, selected } = state;
-  mc.fillStyle = '#08090c';
+  const c = theme();
+  mc.fillStyle = c.map;
   mc.fillRect(0, 0, map.width, map.height);
   if (!ready()) {
-    mc.fillStyle = '#a4a9b7';
-    mc.font = '28px sans-serif';
-    mc.textAlign = 'center';
-    mc.textBaseline = 'middle';
-    mc.fillText('「画像を差し替え」から漫画の画像を開いてください', map.width / 2, map.height / 2);
-    $('mapInfo').textContent = '画像が未設定です。「画像を差し替え」から開いてください';
+    // 案内は canvas の上に重ねたボタン（#mapEmpty）が出す
+    $('mapInfo').textContent = '画像が未設定です。「画像を開く」から開いてください';
     return;
   }
   const r = mapRect();
+  // canvas は縮めて表示されるので、線や番号は表示の大きさに合わせて太らせる
+  const k = map.width / (map.clientWidth || map.width);
   mc.drawImage(img, r.x, r.y, r.w, r.h);
-  mc.fillStyle = '#0003';
+  // 経路と枠が見えるよう、画像を少しだけ白く寄せる
+  mc.fillStyle = alpha(c.surface, 0.25);
   mc.fillRect(r.x, r.y, r.w, r.h);
 
   // 経路（点線）
   mc.save();
-  mc.strokeStyle = '#f5cd52';
-  mc.lineWidth = 3;
-  mc.setLineDash([9, 7]);
+  mc.strokeStyle = c.accent;
+  mc.lineWidth = 2 * k;
+  mc.setLineDash([6 * k, 5 * k]);
   mc.beginPath();
   points.forEach((q, i) => {
     const a = cameraOf(q),
@@ -94,10 +124,10 @@ export function mapDraw(p = state.points[state.selected]) {
     mc.save();
     mc.translate(x, y);
     mc.rotate(-a.rad);
-    mc.fillStyle = '#f5cd5220';
+    mc.fillStyle = alpha(c.accent, 0.12);
     mc.fillRect(-vw / 2, -vh / 2, vw, vh);
-    mc.strokeStyle = '#f5cd52';
-    mc.lineWidth = 4;
+    mc.strokeStyle = c.accent;
+    mc.lineWidth = 2.5 * k;
     mc.strokeRect(-vw / 2, -vh / 2, vw, vh);
     mc.restore();
   }
@@ -108,14 +138,14 @@ export function mapDraw(p = state.points[state.selected]) {
       x = r.x + a.x * r.w,
       y = r.y + a.y * r.h;
     mc.beginPath();
-    mc.arc(x, y, 15, 0, 2 * Math.PI);
-    mc.fillStyle = i === selected ? '#f5cd52' : '#222630';
+    mc.arc(x, y, (i === selected ? 12 : 11) * k, 0, 2 * Math.PI);
+    mc.fillStyle = i === selected ? c.keyframe : c.surface;
     mc.fill();
-    mc.lineWidth = 2;
-    mc.strokeStyle = '#f5cd52';
+    mc.lineWidth = 2 * k;
+    mc.strokeStyle = c.keyframe;
     mc.stroke();
-    mc.fillStyle = i === selected ? '#111' : '#fff';
-    mc.font = 'bold 17px sans-serif';
+    mc.fillStyle = i === selected ? c.surface : c.keyframe;
+    mc.font = `bold ${12 * k}px ${c.font}`;
     mc.textAlign = 'center';
     mc.textBaseline = 'middle';
     mc.fillText(i + 1, x, y);
@@ -129,12 +159,13 @@ export function waveDraw() {
   const w = wave.width,
     h = wave.height,
     d = total();
-  wc.fillStyle = '#0d1016';
+  const c = theme();
+  wc.fillStyle = c.wave;
   wc.fillRect(0, 0, w, h);
   if (d <= 0) {
     $('stamp').disabled = true;
-    wc.fillStyle = '#a4a9b7';
-    wc.font = '16px sans-serif';
+    wc.fillStyle = c.text;
+    wc.font = `16px ${c.font}`;
     wc.textAlign = 'center';
     wc.fillText('BGMまたはカメラ地点を追加してください', w / 2, h / 2);
     return;
@@ -142,7 +173,7 @@ export function waveDraw() {
 
   // 波形
   const mid = 59;
-  wc.strokeStyle = '#637a9a';
+  wc.strokeStyle = c.waveLine;
   wc.lineWidth = 1;
   wc.beginPath();
   if (audio.buffer && audio.peaks)
@@ -161,34 +192,35 @@ export function waveDraw() {
     stride = Math.max(1, Math.ceil((4 * d) / w / beat));
   for (let j = 0; j * beat <= d; j += stride) {
     const x = ((j * beat) / d) * w;
-    wc.fillStyle = j % 4 === 0 ? '#4b759a99' : '#4b759a40';
+    wc.fillStyle = alpha(c.beat, j % 4 === 0 ? 0.55 : 0.22);
     wc.fillRect(x, 15, j % 4 === 0 ? 2 : 1, 88);
   }
 
   // 秒の目盛り
   const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => d / x <= 12) || 600;
-  wc.font = '12px sans-serif';
+  wc.font = `12px ${c.font}`;
   wc.textAlign = 'left';
   for (let t = 0; t <= d; t += step) {
     const x = (t / d) * w;
-    wc.fillStyle = '#ffffff22';
+    wc.fillStyle = c.grid;
     wc.fillRect(x, 14, 1, 88);
-    wc.fillStyle = '#a4a9b7';
+    wc.fillStyle = c.text;
     wc.fillText(t.toFixed(step < 1 ? 1 : 0) + 's', x + 3, 116);
   }
 
-  // 地点の開始時刻（黄）
+  // 地点の開始時刻（琥珀色。地図の番号と同じ色）
+  wc.font = `bold 12px ${c.font}`;
   points.forEach((p, i) => {
     const t = startTimeOf(i);
     if (t > d) return;
     const x = (t / d) * w;
-    wc.fillStyle = '#f5cd52';
-    wc.fillRect(x, 0, 2, 100);
-    wc.fillText(String(i + 1), x + 4, 12);
+    wc.fillStyle = c.keyframe;
+    wc.fillRect(x, 0, i === selected ? 3 : 2, 100);
+    wc.fillText(String(i + 1), x + 5, 12);
   });
 
-  // 再生位置（赤）
-  wc.fillStyle = '#ff6868';
+  // 再生位置
+  wc.fillStyle = c.playhead;
   wc.fillRect(Math.min(w - 2, (current / d) * w), 0, 2, h);
   $('stamp').disabled = exporting || selected < 0;
 }

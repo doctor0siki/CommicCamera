@@ -60,6 +60,8 @@ export function sync() {
   const { points, selected, exporting } = state;
   const p = points[selected];
   $('pointTitle').textContent = p ? `地点 ${selected + 1}` : '地点を選択';
+  $('mapEmpty').hidden = ready();
+  $('openImageLabel').textContent = ready() ? '画像を差し替え' : '画像を開く';
   for (const k of [
     'zoom',
     'zoomN',
@@ -82,8 +84,9 @@ export function sync() {
   if (p) {
     $('zoom').value = $('zoomN').value = p.z;
     $('rotation').value = $('rotationN').value = p.r;
-    $('hold').value = p.hold;
-    $('travel').value = p.travel;
+    // 拍に合わせた時間は割り切れないことがあるので、表示だけ3桁に丸める（値はそのまま）
+    $('hold').value = +p.hold.toFixed(3);
+    $('travel').value = +p.travel.toFixed(3);
     $('ease').value = p.ease;
     $('zoomEase').value = p.zoomEase || 'same';
     $('rotationEase').value = p.rotationEase || 'same';
@@ -106,8 +109,14 @@ export function pause() {
   state.playing = false;
   cancelAnimationFrame(state.raf);
   stopAudio();
-  $('play').textContent = '▶ 再生';
-  $('audioPlay').textContent = '▶ BGM / プレビュー再生';
+  playButton(false);
+}
+
+/** 再生ボタンの見た目を、再生中なら「一時停止」にする */
+function playButton(playing) {
+  const b = $('play');
+  b.setAttribute('aria-label', playing ? '一時停止' : '再生');
+  b.querySelector('use').setAttribute('href', playing ? '#i-pause' : '#i-play');
 }
 
 export function select(i) {
@@ -150,8 +159,7 @@ export async function play() {
   if (state.current >= total() - 0.01) state.current = 0;
   const token = ++state.playToken;
   state.playing = true;
-  $('play').textContent = 'Ⅱ 一時停止';
-  $('audioPlay').textContent = 'Ⅱ 一時停止';
+  playButton(true);
   try {
     // BGM かクリック音を鳴らすときは、音の時計に合わせて進める
     const useAudioClock = !!audio.buffer || $('metro').checked;

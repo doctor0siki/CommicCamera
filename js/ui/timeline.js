@@ -53,8 +53,7 @@ export function bindTimeline() {
     resume = false;
   };
   $('play').onclick = play;
-  $('audioPlay').onclick = play;
-  $('rewind').onclick = $('audioRewind').onclick = $('stop').onclick = rewind;
+  $('rewind').onclick = $('stop').onclick = rewind;
 
   // BGM
   $('openAudio').onclick = () => $('audioFile').click();

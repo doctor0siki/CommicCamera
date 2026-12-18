@@ -11,7 +11,7 @@ import { saveFile } from './files.js';
 /** 書き出し中に触れないようにする操作 */
 const LOCKED = [
   'openImage',
-  'replaceImage',
+  'mapEmpty',
   'loadProject',
   'saveProject',
   'addMode',
@@ -24,7 +24,6 @@ const LOCKED = [
   'fps',
   'export',
   'openAudio',
-  'audioPlay',
   'removeAudio',
   'volume',
   'audioOffset',
@@ -32,7 +31,6 @@ const LOCKED = [
   'includeAudio',
   'stamp',
   'rewind',
-  'audioRewind',
   'bpm',
   'beats',
   'autoBeat',
@@ -47,7 +45,7 @@ function lock(on) {
   for (const id of LOCKED) $(id).disabled = on;
   historyButtons();
   $('cancel').hidden = !on;
-  $('progress').style.display = on ? 'block' : 'none';
+  $('progress').classList.toggle('show', on);
   sync();
   if (!on) audioRefresh();
 }
@@ -155,4 +153,7 @@ export function bindExport() {
     state.exportCancelled = true;
   };
   $('export').onclick = exportVideo;
+  // 書き出しの設定はダイアログで開く。閉じても書き出しは続き、進み具合はお知らせに出る
+  $('openExport').onclick = () => $('exportDialog').showModal();
+  $('closeExport').onclick = () => $('exportDialog').close();
 }

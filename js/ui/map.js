@@ -24,9 +24,9 @@ export function bindMap() {
     const { points } = state;
     const q = coords(e),
       r = mapRect();
-    // 近くの地点（25px 以内）をつかむ
+    // 近くの地点（画面上で 16px 以内）をつかむ。番号の丸と同じく表示の大きさで測る
     let hit = -1,
-      dist = 25;
+      dist = 16 * (map.width / (map.clientWidth || map.width));
     points.forEach((p, i) => {
       const a = cameraOf(p),
         d = Math.hypot((a.x - q.x) * r.w, (a.y - q.y) * r.h);

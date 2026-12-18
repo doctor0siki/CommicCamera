@@ -61,7 +61,6 @@ export function audioRefresh() {
   const b = audio.buffer;
   $('audioName').textContent = b ? audio.name : '未設定';
   $('removeAudio').disabled = !b || state.exporting;
-  $('audioPlay').disabled = !b || state.exporting;
   $('audioOffset').max = b ? Math.max(0, b.duration - 0.01) : 0;
   $('volText').textContent = $('volume').value + '%';
   $('audioInfo').textContent = b
