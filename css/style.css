@@ -744,20 +744,23 @@ tbody td:last-child {
 tr.selected td:last-child {
   background: var(--keyframe-soft);
 }
-td.start-editable {
+td.cell-editable {
+  cursor: text;
+}
+td.cell-editable:hover {
+  background: var(--accent-soft);
   color: var(--accent);
   text-decoration: underline dotted;
   text-underline-offset: 4px;
-  cursor: text;
-  min-width: 110px;
 }
-td.start-editable:hover {
-  background: var(--accent-soft);
-}
-td.start-editable input {
-  width: 100px;
+td.cell-editable input,
+td.cell-editable select {
+  width: 76px;
   min-height: 28px;
   border-color: var(--accent);
+}
+td.cell-editable select {
+  width: 150px;
 }
 td.drag-handle {
   cursor: grab;
