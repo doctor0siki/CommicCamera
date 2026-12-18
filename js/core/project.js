@@ -53,7 +53,7 @@ export function parseProject(p) {
     beats: [1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
     autoBeat: p.autoBeat !== false,
     metro: p.metro !== false,
-    metroVolume: clamp(val(p.metroVolume, 45), 0, 100),
+    metroVolume: clamp(val(p.metroVolume, 100), 0, 300),
     // BGM は dataURL のときだけ読む（外部の URL を渡されてもブラウザに通信させない）
     audio:
       typeof p.audio?.data === 'string' && p.audio.data.startsWith('data:')

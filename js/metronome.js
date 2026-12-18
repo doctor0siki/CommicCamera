@@ -4,7 +4,7 @@ import { state, audio } from './state.js';
 import { audioContext } from './audio.js';
 import { total, bpmValue } from './app.js';
 
-/** 音量 100% のときの音の大きさ（以前は 0.25。リミッターで音割れを防ぐ） */
+/** 音量 100% のときの音の大きさ（以前は 0.25）。100% を超えた分はリミッターに押し込んで音圧を上げる（割れない） */
 const MAX_GAIN = 1;
 
 let timer = 0,
