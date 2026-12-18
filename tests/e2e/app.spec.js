@@ -111,6 +111,96 @@ test.describe('キーフレーム', () => {
   });
 });
 
+test.describe('タイミングの調整（前後の地点は動かない）', () => {
+  /** 拍に合わせず3地点を置く（0.00・1.10・2.20 秒） */
+  async function threePoints(page) {
+    await openImage(page);
+    await page.locator('#autoBeat').uncheck();
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+  }
+  async function editStartOf(page, row, value) {
+    await page.locator('#points tr').nth(row).locator('td').nth(1).dblclick();
+    const input = page.getByLabel(`地点 ${row + 1} の開始時刻（秒）`);
+    await input.fill(value);
+    await input.press('Enter');
+  }
+
+  test('開始時刻を変えても後ろの地点は動かない', async ({ app: { page } }) => {
+    await threePoints(page);
+    await editStartOf(page, 1, '0.8');
+    expect(await startTimes(page)).toEqual(['0.00 s', '0.80 s', '2.20 s']);
+    await editStartOf(page, 0, '0.3');
+    expect(await startTimes(page)).toEqual(['0.30 s', '0.80 s', '2.20 s']);
+  });
+
+  test('次の地点を追い越す開始時刻は受け付けず、警告を出す', async ({ app: { page } }) => {
+    await threePoints(page);
+    await editStartOf(page, 1, '2.5');
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    await expect(page.getByRole('alert')).toHaveText(
+      '地点 2 の開始時刻は 0.60 ～ 1.60 秒の範囲で指定してください（前後の地点を追い越せません）',
+    );
+  });
+
+  test('停止時間を変えても次の地点は動かない（移動時間が吸収する）', async ({ app: { page } }) => {
+    await threePoints(page);
+    await page.locator('#points tr').nth(1).click();
+    await page.locator('#hold').fill('0.9');
+    await page.locator('#hold').press('Enter');
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    const r = await rows(page);
+    expect(r[1][5]).toBe('0.90 s');
+    expect(r[1][6]).toBe('0.20 s');
+  });
+
+  test('移動時間を変えても次の地点は動かない（停止時間が吸収する）', async ({ app: { page } }) => {
+    await threePoints(page);
+    await page.locator('#points tr').nth(1).click();
+    await page.locator('#travel').fill('0.3');
+    await page.locator('#travel').press('Enter');
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    const r = await rows(page);
+    expect(r[1][5]).toBe('0.80 s');
+    expect(r[1][6]).toBe('0.30 s');
+  });
+
+  test('次の地点まで収まらない停止時間は受け付けず、警告を出す', async ({ app: { page } }) => {
+    await threePoints(page);
+    await page.locator('#points tr').nth(1).click();
+    await page.locator('#hold').fill('3');
+    await page.locator('#hold').press('Enter');
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    await expect(page.locator('#hold')).toHaveValue('0.6');
+    await expect(page.getByRole('alert')).toHaveText(
+      '地点 2 の停止時間は 1.10 秒以下で指定してください（次の地点を追い越せません）',
+    );
+  });
+
+  test('複製は次の地点とのあいだに入り、他の地点は動かない', async ({ app: { page } }) => {
+    await threePoints(page);
+    await page.locator('#points tr').nth(0).click();
+    await page.locator('#duplicate').click();
+    expect(await startTimes(page)).toEqual(['0.00 s', '0.85 s', '1.10 s', '2.20 s']);
+  });
+
+  test('順序の入れ替えは時刻を保ち、カメラの中身だけ入れ替える', async ({ app: { page } }) => {
+    await threePoints(page);
+    await page.locator('#points tr').nth(1).click();
+    await page.locator('#zoomN').fill('500');
+    await page.locator('#zoomN').press('Enter');
+    await page.locator('#hold').fill('0.9');
+    await page.locator('#hold').press('Enter');
+    await page.locator('#up').click();
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    const r = await rows(page);
+    expect([r[0][3], r[1][3]]).toEqual(['500%', '350%']);
+    await expect(page.locator('#pointTitle')).toHaveText('地点 1');
+  });
+});
+
 test.describe('Undo / Redo', () => {
   test('ボタンで元に戻し、やり直せる', async ({ app: { page } }) => {
     await openImage(page);
@@ -139,18 +229,33 @@ test.describe('Undo / Redo', () => {
 });
 
 test.describe('BPM', () => {
-  test('全地点をBPMで均等配置する', async ({ app: { page } }) => {
+  test('全地点を曲の頭から1拍単位の近い拍にクオンタイズする', async ({ app: { page } }) => {
     await openImage(page);
     await page.locator('#autoBeat').uncheck();
     await clickMap(page, 0.25, 0.5);
     await clickMap(page, 0.5, 0.5);
     await clickMap(page, 0.75, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
     await page.locator('#bpm').fill('120');
     await page.locator('#bpm').press('Enter');
-    await expect(page.locator('#beatInfo')).toHaveText('0.500 秒 / 地点');
-    await page.locator('#alignBeat').click();
-    expect(await startTimes(page)).toEqual(['0.00 s', '0.50 s', '1.00 s']);
-    await expect(page.locator('#autoBeat')).toBeChecked();
+    await page.locator('#beats').selectOption('4');
+    await page.getByRole('button', { name: '全地点を拍にクオンタイズ' }).click();
+    // 地点間隔（4拍）ではなく、常に1拍（0.5秒）の格子にそろえる
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s', '2.00 s']);
+    await expect(page.locator('#status')).toHaveText('3 地点を最寄りの拍（120 BPM）にそろえました');
+  });
+
+  test('クオンタイズは Undo で元に戻せる', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#autoBeat').uncheck();
+    await clickMap(page, 0.25, 0.5);
+    await clickMap(page, 0.75, 0.5);
+    await page.locator('#bpm').fill('120');
+    await page.locator('#bpm').press('Enter');
+    await page.getByRole('button', { name: '全地点を拍にクオンタイズ' }).click();
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.00 s']);
+    await page.locator('#undo').click();
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s']);
   });
 });
 
