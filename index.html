@@ -195,11 +195,31 @@
           クリックで地点を追加・番号をドラッグで移動・枠の上の丸をドラッグで回転（Shift で 5° 刻み）・ホイールで拡大率。
           ⌘/Ctrl＋ホイールで表示を拡大、Space＋ドラッグで表示を移動。青い枠が映る範囲です。
         </p>
+        <details class="keyframes" open>
+          <summary>キーフレーム一覧 <small>開始時刻はダブルクリックで編集（Enter で確定・Esc で取消）</small></summary>
+          <div class="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>地点</th>
+                  <th>開始時刻</th>
+                  <th>X / Y</th>
+                  <th>拡大率</th>
+                  <th>回転</th>
+                  <th>停止</th>
+                  <th>移動</th>
+                  <th>緩急</th>
+                  <th><span class="visually-hidden">操作</span></th>
+                </tr>
+              </thead>
+              <tbody id="points"></tbody>
+            </table>
+          </div>
+        </details>
       </section>
 
       <!-- 中央：地点の設定 -->
-      <section id="panePoint" class="panel pane point-panel" aria-labelledby="pointPaneTitle">
-        <div class="panel-head"><h2 id="pointPaneTitle">地点</h2></div>
+      <section id="panePoint" class="panel pane point-panel" aria-labelledby="pointTitle">
         <div class="pane-head">
           <span id="pointTitle" class="badge">地点を選択</span>
           <div class="btn-row">
@@ -251,7 +271,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>タイミング <small>変えても他の地点は動きません</small></legend>
+          <legend>タイミングと動き <small>変えても他の地点の時刻は動きません</small></legend>
           <div class="grid2">
             <label class="field"
               ><span>停止時間（秒）</span><input type="number" id="hold" min="0" max="120" step="0.1" value="0.6"
@@ -261,12 +281,8 @@
               ><input type="number" id="travel" min="0" max="3600" step="0.1" value="0.5"
             /></label>
           </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>動き <small>この地点から次の地点まで</small></legend>
           <label class="field"
-            ><span>移動の緩急</span
+            ><span>次の地点までの緩急</span
             ><select id="ease">
               <option value="smooth">スムーズ（加速 → 減速）</option>
               <option value="linear">一定速度</option>
@@ -305,77 +321,76 @@
         </fieldset>
       </section>
 
-      <!-- 右：小さいプレビュー（全画面にできる）と BGM の設定 -->
-      <div class="side">
-        <section id="previewPanel" class="panel preview-panel" aria-labelledby="previewTitle">
-          <div class="panel-head">
-            <h2 id="previewTitle">プレビュー</h2>
-            <button
-              id="previewFullscreen"
-              class="icon-btn"
-              title="全画面（Esc で戻る）"
-              aria-label="プレビューを全画面にする"
+      <!-- 右上：プレビュー（地点と BGM の2列ぶん・全画面にできる） -->
+      <section id="previewPanel" class="panel preview-panel" aria-labelledby="previewTitle">
+        <div class="panel-head">
+          <h2 id="previewTitle">プレビュー</h2>
+          <button
+            id="previewFullscreen"
+            class="icon-btn"
+            title="全画面（Esc で戻る）"
+            aria-label="プレビューを全画面にする"
+          >
+            <svg><use href="#i-fit" /></svg>
+          </button>
+        </div>
+        <div class="stage stage-video"><canvas id="preview" width="1280" height="720"></canvas></div>
+        <div class="transport">
+          <button id="rewind" class="icon-btn" title="先頭に戻る" aria-label="先頭に戻る">
+            <svg><use href="#i-rewind" /></svg>
+          </button>
+          <button id="play" class="play-btn" title="再生・一時停止（Space）" aria-label="再生">
+            <svg><use href="#i-play" /></svg>
+          </button>
+          <button id="stop" class="icon-btn" title="停止して先頭へ" aria-label="停止">
+            <svg><use href="#i-stop" /></svg>
+          </button>
+          <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="再生位置" />
+          <span id="clock" class="timecode">0.00 / 0.00 秒</span>
+        </div>
+      </section>
+      <!-- 右下：BGM の設定 -->
+      <section id="paneAudio" class="panel pane audio-panel" aria-labelledby="audioPaneTitle">
+        <div class="panel-head"><h2 id="audioPaneTitle">BGM</h2></div>
+        <fieldset>
+          <legend>音源</legend>
+          <label class="field">
+            <span>音量</span>
+            <span class="range"
+              ><input type="range" id="volume" min="0" max="100" value="100" aria-label="音量" /><span
+                id="volText"
+                class="num-text"
+                >100%</span
+              ></span
             >
-              <svg><use href="#i-fit" /></svg>
-            </button>
-          </div>
-          <div class="stage stage-video"><canvas id="preview" width="1280" height="720"></canvas></div>
-          <div class="transport">
-            <button id="rewind" class="icon-btn" title="先頭に戻る" aria-label="先頭に戻る">
-              <svg><use href="#i-rewind" /></svg>
-            </button>
-            <button id="play" class="play-btn" title="再生・一時停止（Space）" aria-label="再生">
-              <svg><use href="#i-play" /></svg>
-            </button>
-            <button id="stop" class="icon-btn" title="停止して先頭へ" aria-label="停止">
-              <svg><use href="#i-stop" /></svg>
-            </button>
-            <input type="range" id="scrub" min="0" max="1" step="0.01" value="0" aria-label="再生位置" />
-            <span id="clock" class="timecode">0.00 / 0.00 秒</span>
-          </div>
-        </section>
-        <section id="paneAudio" class="panel pane audio-panel" aria-labelledby="audioPaneTitle">
-          <div class="panel-head"><h2 id="audioPaneTitle">BGM</h2></div>
-          <fieldset>
-            <legend>音源</legend>
-            <label class="field">
-              <span>音量</span>
-              <span class="range"
-                ><input type="range" id="volume" min="0" max="100" value="100" aria-label="音量" /><span
-                  id="volText"
-                  class="num-text"
-                  >100%</span
-                ></span
-              >
-            </label>
-            <label class="field"
-              ><span>音源の開始位置（秒）</span><input id="audioOffset" type="number" min="0" step="0.01" value="0"
-            /></label>
-            <label class="check"><input type="checkbox" id="audioLength" checked /> 動画の長さを BGM に合わせる</label>
-            <label class="check"><input type="checkbox" id="includeAudio" checked /> 書き出しに BGM を含める</label>
-            <p id="audioInfo" class="hint">BGMを読み込むと波形が表示されます。</p>
-            <p id="defaultAudioStatus" class="hint"></p>
-          </fieldset>
-          <fieldset>
-            <legend>クリック音 <small>試聴だけ・動画には入りません</small></legend>
-            <label class="check"><input type="checkbox" id="metro" checked /> BPM のクリック音を鳴らす</label>
-            <label class="field">
-              <span>クリック音量</span>
-              <span class="range"
-                ><input
-                  type="range"
-                  id="metroVolume"
-                  min="0"
-                  max="300"
-                  step="5"
-                  value="100"
-                  aria-label="クリック音量"
-                /><span id="metroVolText" class="num-text">100%</span></span
-              >
-            </label>
-          </fieldset>
-        </section>
-      </div>
+          </label>
+          <label class="field"
+            ><span>音源の開始位置（秒）</span><input id="audioOffset" type="number" min="0" step="0.01" value="0"
+          /></label>
+          <label class="check"><input type="checkbox" id="audioLength" checked /> 動画の長さを BGM に合わせる</label>
+          <label class="check"><input type="checkbox" id="includeAudio" checked /> 書き出しに BGM を含める</label>
+          <p id="audioInfo" class="hint">BGMを読み込むと波形が表示されます。</p>
+          <p id="defaultAudioStatus" class="hint"></p>
+        </fieldset>
+        <fieldset>
+          <legend>クリック音 <small>試聴だけ・動画には入りません</small></legend>
+          <label class="check"><input type="checkbox" id="metro" checked /> BPM のクリック音を鳴らす</label>
+          <label class="field">
+            <span>クリック音量</span>
+            <span class="range"
+              ><input
+                type="range"
+                id="metroVolume"
+                min="0"
+                max="300"
+                step="5"
+                value="100"
+                aria-label="クリック音量"
+              /><span id="metroVolText" class="num-text">100%</span></span
+            >
+          </label>
+        </fieldset>
+      </section>
 
       <!-- 下：タイムライン -->
       <section class="panel timeline" aria-labelledby="timelineTitle">
@@ -423,28 +438,6 @@
           <i class="lg lg-beat"></i>拍 <i class="lg lg-key"></i>地点の開始時刻 <i class="lg lg-head"></i>再生位置
           ・クリックでその位置を表示 ・Space で再生 / 一時停止
         </p>
-
-        <details class="keyframes" open>
-          <summary>キーフレーム一覧 <small>開始時刻はダブルクリックで編集（Enter で確定・Esc で取消）</small></summary>
-          <div class="tablewrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>地点</th>
-                  <th>開始時刻</th>
-                  <th>X / Y</th>
-                  <th>拡大率</th>
-                  <th>回転</th>
-                  <th>停止</th>
-                  <th>移動</th>
-                  <th>緩急</th>
-                  <th><span class="visually-hidden">操作</span></th>
-                </tr>
-              </thead>
-              <tbody id="points"></tbody>
-            </table>
-          </div>
-        </details>
       </section>
     </main>
 
