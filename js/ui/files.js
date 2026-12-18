@@ -39,10 +39,10 @@ function decodeImage(src) {
 }
 
 /** 画像の一覧を読み込み、地点を ps に置き換える（プロジェクト読込用） */
-async function loadImages(list, ps) {
+async function loadImages(list, names, ps) {
   pause();
   const images = await Promise.all(
-    list.map(async (data, i) => ({ img: await decodeImage(data), data, name: `画像 ${i + 1}` })),
+    list.map(async (data, i) => ({ img: await decodeImage(data), data, name: names[i] })),
   );
   state.images = images;
   state.firstStart = 0;
@@ -182,6 +182,7 @@ function saveProject() {
   if (!ready()) return;
   const project = buildProject({
     images: state.images.map((x) => x.data),
+    imageNames: state.images.map((x) => x.name),
     points: state.points,
     firstStart: state.firstStart,
     settings: {
@@ -209,7 +210,7 @@ async function loadProject(file) {
   setHistoryLoading(true);
   try {
     const p = parseProject(JSON.parse(await file.text()));
-    await loadImages(p.images, p.points);
+    await loadImages(p.images, p.imageNames, p.points);
     state.firstStart = p.firstStart;
     $('bpm').value = p.bpm;
     state.grid = p.beats;

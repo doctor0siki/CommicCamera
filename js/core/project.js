@@ -5,10 +5,11 @@ import { easeNames } from './camera.js';
 export const PROJECT_VERSION = 3;
 
 /** 保存する中身を作る */
-export function buildProject({ images, points, firstStart, settings, audio }) {
+export function buildProject({ images, imageNames, points, firstStart, settings, audio }) {
   return {
     version: PROJECT_VERSION,
     images,
+    imageNames,
     points,
     firstStart,
     bpm: settings.bpm,
@@ -44,6 +45,11 @@ export function parseProject(p) {
   }));
   return {
     images: [...images],
+    // ファイル名は画面に出すだけ（無ければ「画像 n」）
+    imageNames: images.map((_, i) => {
+      const n = Array.isArray(p.imageNames) ? p.imageNames[i] : null;
+      return typeof n === 'string' && n ? n.slice(0, 200) : `画像 ${i + 1}`;
+    }),
     points,
     firstStart: clamp(val(p.firstStart), 0, 3600),
     bpm: clamp(val(p.bpm, 120), 20, 400),

@@ -110,6 +110,7 @@
 {
   "version": 3,
   "images": ["data:image/png;base64,…", "data:image/jpeg;base64,…"],
+  "imageNames": ["page1.png", "page2.jpg"],
   "points": [
     {
       "x": 0.5,
@@ -142,7 +143,7 @@
 ```
 
 - 画像と BGM はファイルの中に丸ごと入る（数 MB〜）。**制作データなので git に入れない**
-- 読み込むときは version 1〜3 を受け付け（1・2 の `image` は1枚だけの `images` として読む）、範囲外の値は範囲内に直し、知らない緩急は既定に戻す
+- 読み込むときは version 1〜3 を受け付け（1・2 の `image` は1枚だけの `images` として読む。`imageNames` が無ければ「画像 n」、200 文字を超える名前は切る）、範囲外の値は範囲内に直し、知らない緩急は既定に戻す
 
 ## 7. 書き出し
 
