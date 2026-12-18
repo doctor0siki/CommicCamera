@@ -3,9 +3,7 @@ import { $ } from './dom.js';
 import { state, audio } from './state.js';
 import { audioContext } from './audio.js';
 import { total, bpmValue } from './app.js';
-
-/** 音量 100% のときの音の大きさ（以前は 0.25）。100% を超えた分はリミッターに押し込んで音圧を上げる（割れない） */
-const MAX_GAIN = 1;
+import { clickShape, shaperCurve } from './core/click.js';
 
 let timer = 0,
   limiter = null,
@@ -51,24 +49,29 @@ function output(ac) {
 
 function click(when, accent) {
   const ac = audio.ac;
-  const n = ac.createOscillator(),
+  // 100% を超えた分は、歪みで太く・響きを長くして大きく聞かせる（山の高さは上限のまま）
+  const s = clickShape(+$('metroVolume').value),
+    n = ac.createOscillator(),
     g = ac.createGain(),
-    v = (+$('metroVolume').value / 100) * MAX_GAIN;
+    shaper = ac.createWaveShaper();
   n.type = 'triangle';
   n.frequency.setValueAtTime(accent ? 1500 : 980, when);
   g.gain.setValueAtTime(0, when);
-  g.gain.linearRampToValueAtTime(v, when + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.035);
+  g.gain.linearRampToValueAtTime(s.gain, when + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + s.decay);
+  shaper.curve = shaperCurve(s.drive);
   n.connect(g);
-  g.connect(output(ac));
+  g.connect(shaper);
+  shaper.connect(output(ac));
   nodes.add(n);
   n.onended = () => {
     nodes.delete(n);
     n.disconnect();
     g.disconnect();
+    shaper.disconnect();
   };
   n.start(when);
-  n.stop(when + 0.045);
+  n.stop(when + s.decay + 0.01);
 }
 
 /** 0.12 秒先までのクリック音を予約する（25ms ごとに呼ぶ）。拍は曲の頭（0秒）から刻む */
