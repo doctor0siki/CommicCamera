@@ -904,3 +904,24 @@ test.describe('再生位置に地点を入れる', () => {
     expect(await startTimes(page)).toEqual(['1.00 s']);
   });
 });
+
+test.describe('再生中のキーフレーム一覧', () => {
+  test('再生すると、今の時刻の地点の行をオレンジにし、止めると消す', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await clickMap(page, 0.2, 0.5);
+    await clickMap(page, 0.4, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    expect(await startTimes(page)).toEqual(['0.00 s', '1.10 s', '2.20 s']);
+    await page.locator('#rewind').click();
+    await expect(page.locator('#points tr.now')).toHaveCount(0);
+    await page.locator('#play').click();
+    // 0 秒台は地点 1、1.10 秒を過ぎたら地点 2
+    await expect(page.locator('#points tr').nth(0)).toHaveClass(/\bnow\b/);
+    await expect(page.locator('#points tr').nth(1)).toHaveClass(/\bnow\b/, { timeout: 3000 });
+    await expect(page.locator('#points tr.now')).toHaveCount(1);
+    await page.locator('#play').click();
+    await expect(page.locator('#points tr.now')).toHaveCount(0);
+  });
+});
