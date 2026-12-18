@@ -2,6 +2,7 @@
   "name": "comic-camera",
   "version": "1.9.0",
   "private": true,
+  "license": "MIT",
   "description": "漫画・アメコミ風の静止画に、音楽に合わせたカメラワークを付けて動画にするブラウザのツール",
   "type": "module",
   "scripts": {
