@@ -34,9 +34,9 @@ export async function clickMap(page, fx, fy) {
 
 /** キーフレーム一覧の各行の値（開始時刻など）を取る */
 export async function rows(page) {
-  return page.locator('#points tr').evaluateAll((trs) =>
-    trs.map((tr) => [...tr.children].slice(0, 8).map((td) => td.textContent)),
-  );
+  return page
+    .locator('#points tr')
+    .evaluateAll((trs) => trs.map((tr) => [...tr.children].slice(0, 8).map((td) => td.textContent)));
 }
 
 export async function startTimes(page) {

@@ -183,7 +183,14 @@ test.describe('プロジェクト', () => {
     expect(json.version).toBe(2);
     expect(json.image).toMatch(/^data:image\/png;base64,/);
     expect(json.points).toHaveLength(2);
-    expect(json.points[1]).toMatchObject({ z: 500, r: 0, ease: 'smooth', zoomEase: 'same', rotationEase: 'same', curve: 0 });
+    expect(json.points[1]).toMatchObject({
+      z: 500,
+      r: 0,
+      ease: 'smooth',
+      zoomEase: 'same',
+      rotationEase: 'same',
+      curve: 0,
+    });
     expect(json).toMatchObject({ bpm: 180, beats: 1, autoBeat: true, seekPlay: true, metro: true, metroVolume: 45 });
 
     await page.reload();
