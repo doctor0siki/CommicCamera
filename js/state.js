@@ -1,0 +1,42 @@
+// 編集中の状態（画面のどこからでも読み書きする値をここに集める）
+
+export const state = {
+  /** 編集中の画像 */
+  img: new Image(),
+  /** 画像の dataURL（プロジェクト保存用） */
+  imageData: '',
+  /** 地点（キーフレーム）の一覧 */
+  points: [],
+  /** 選んでいる地点の番号（-1 = なし） */
+  selected: -1,
+  /** 地図をクリックしたときの動き：'add'（地点追加）／'move'（選択地点を移動） */
+  mode: 'add',
+  /** ドラッグ中の地点の番号（-1 = なし） */
+  drag: -1,
+  /** 1番の地点の開始時刻（秒） */
+  firstStart: 0,
+  /** 再生位置（秒） */
+  current: 0,
+  playing: false,
+  /** 再生のたびに増やし、古い再生の処理を止める */
+  playToken: 0,
+  raf: 0,
+  exporting: false,
+  exportCancelled: false,
+  imageReplacing: false,
+};
+
+export const audio = {
+  ac: null,
+  /** デコード済みの BGM */
+  buffer: null,
+  /** BGM の dataURL（プロジェクト保存用） */
+  data: '',
+  name: '',
+  source: null,
+  gain: null,
+  /** 波形表示用の最大値の一覧 */
+  peaks: null,
+  /** 読み込みのたびに増やし、古い読み込みの結果を捨てる */
+  loadToken: 0,
+};

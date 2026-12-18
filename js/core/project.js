@@ -1,0 +1,70 @@
+// プロジェクトファイル（JSON）の作成と読み込み（DOM に触れない）
+import { clamp, val } from './util.js';
+import { easeNames } from './camera.js';
+
+export const PROJECT_VERSION = 2;
+
+/** 保存する中身を作る */
+export function buildProject({ imageData, points, firstStart, settings, audio }) {
+  return {
+    version: PROJECT_VERSION,
+    image: imageData,
+    points,
+    firstStart,
+    bpm: settings.bpm,
+    beats: settings.beats,
+    autoBeat: settings.autoBeat,
+    seekPlay: settings.seekPlay,
+    metro: settings.metro,
+    metroVolume: settings.metroVolume,
+    audio: audio || null,
+  };
+}
+
+/**
+ * 読み込んだ JSON を確かめ、範囲外の値を直して返す。
+ * 形が違えば例外を投げる
+ */
+export function parseProject(p) {
+  if (
+    !p ||
+    ![1, 2].includes(p.version) ||
+    typeof p.image !== 'string' ||
+    !p.image.startsWith('data:image/') ||
+    !Array.isArray(p.points)
+  )
+    throw new Error('invalid project');
+  const points = p.points.map((q) => ({
+    x: clamp(val(q.x, 0.5), 0, 1),
+    y: clamp(val(q.y, 0.5), 0, 1),
+    z: clamp(val(q.z, 100), 100, 1000),
+    r: clamp(val(q.r), -30, 30),
+    hold: clamp(val(q.hold), 0, 120),
+    travel: clamp(val(q.travel), 0, 3600),
+    ease: Object.hasOwn(easeNames, q.ease) ? q.ease : 'smooth',
+    zoomEase: Object.hasOwn(easeNames, q.zoomEase) ? q.zoomEase : 'same',
+    rotationEase: Object.hasOwn(easeNames, q.rotationEase) ? q.rotationEase : 'same',
+    curve: clamp(val(q.curve), -100, 100),
+  }));
+  return {
+    image: p.image,
+    points,
+    firstStart: clamp(val(p.firstStart), 0, 3600),
+    bpm: clamp(val(p.bpm, 180), 20, 400),
+    beats: [1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
+    autoBeat: p.autoBeat !== false,
+    seekPlay: p.seekPlay !== false,
+    metro: p.metro !== false,
+    metroVolume: clamp(val(p.metroVolume, 45), 0, 100),
+    audio: p.audio?.data
+      ? {
+          data: p.audio.data,
+          name: p.audio.name,
+          offset: val(p.audio.offset),
+          volume: clamp(val(p.audio.volume, 100), 0, 100),
+          match: p.audio.match !== false,
+          include: p.audio.include !== false,
+        }
+      : null,
+  };
+}

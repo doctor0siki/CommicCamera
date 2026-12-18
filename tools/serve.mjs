@@ -54,7 +54,19 @@ createServer((req, res) => {
     res.writeHead(405);
     return res.end();
   }
-  const path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  // DNS リバインディング対策：自分あての Host 以外は断る
+  const host = req.headers.host;
+  if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) {
+    res.writeHead(403);
+    return res.end();
+  }
+  let path;
+  try {
+    path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end();
+  }
   if (path === '/default-bgm') {
     const bgm = process.env.COMIC_CAMERA_BGM;
     if (!bgm) return notFound(res);
@@ -62,6 +74,8 @@ createServer((req, res) => {
       'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(basename(bgm))}`,
     });
   }
+  // .git や .env などドットで始まるものは配らない
+  if (path.split('/').some((seg) => seg.startsWith('.'))) return notFound(res);
   const file = resolve(root, '.' + (path.endsWith('/') ? path + 'index.html' : path));
   if (file !== root && !file.startsWith(root + sep)) return notFound(res);
   send(res, file);
