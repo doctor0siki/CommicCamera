@@ -2,14 +2,16 @@
 // 音の山は 1 を超えられない（割れる）ので、100% を超えた分は「太さ（歪み）」と「響きの長さ」で大きく聞かせる
 
 /**
- * 音量（0〜300%）から、音量の山 gain・歪みの強さ drive・減衰の長さ decay（秒）を決める
+ * 音量（0〜100%）から、音量の山 gain・歪みの強さ drive・減衰の長さ decay（秒）を決める。
+ * 100% がいちばん大きい音（山は上限のまま、歪みで太く・響きを長く）。1/3（約 33%）までは山の高さだけで上げる
  */
 export function clickShape(percent) {
-  const v = Math.max(0, Math.min(3, percent / 100));
+  const v = Math.max(0, Math.min(3, (percent / 100) * 3)),
+    over = Math.max(0, v - 1);
   return {
     gain: Math.min(v, 1) * 0.9,
-    drive: 1 + Math.max(0, v - 1) * 3,
-    decay: 0.035 * (1 + Math.max(0, v - 1)),
+    drive: 1 + over * 3,
+    decay: Math.round(0.035 * (1 + over) * 10000) / 10000,
   };
 }
 

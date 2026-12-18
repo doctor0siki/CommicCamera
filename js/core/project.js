@@ -58,7 +58,7 @@ export function parseProject(p) {
     // 古いファイルの「拍の間隔で追加」（autoBeat）は、クオンタイズの ON / OFF として読む
     quantize: (p.quantize ?? p.autoBeat) !== false,
     metro: p.metro !== false,
-    metroVolume: clamp(val(p.metroVolume, 100), 0, 300),
+    metroVolume: clamp(val(p.metroVolume, 80), 0, 100),
     // BGM は dataURL のときだけ読む（外部の URL を渡されてもブラウザに通信させない）
     audio:
       typeof p.audio?.data === 'string' && p.audio.data.startsWith('data:')
