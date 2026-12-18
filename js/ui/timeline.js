@@ -84,11 +84,11 @@ export function bindTimeline() {
       mapDraw(at(state.current));
     };
 
-  // 波形をクリックした位置へ（設定によってはそのまま再生）
+  // 波形をクリックした位置の画面を表示する（再生はしない。再生中なら止める。再生は Space か再生ボタン）
   wave.onpointerdown = (e) => {
     if (state.exporting || total() <= 0) return;
     const r = wave.getBoundingClientRect();
-    seekTo(clamp((e.clientX - r.left) / r.width, 0, 1) * total(), $('seekPlay').checked || state.playing);
+    seekTo(clamp((e.clientX - r.left) / r.width, 0, 1) * total(), false);
   };
   $('stamp').onclick = () => {
     if (state.selected < 0 || state.exporting) return;
@@ -97,6 +97,12 @@ export function bindTimeline() {
 
   // BPM
   $('quantize').onclick = quantizeAll;
+  // 打っている最中も拍線と地点間隔を合わせる（Undo の記録は確定したときだけ）
+  $('bpm').oninput = () => {
+    beatRefresh();
+    waveDraw();
+    metroReset();
+  };
   $('bpm').onchange = () => {
     $('bpm').value = bpmValue();
     beatRefresh();

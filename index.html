@@ -74,6 +74,14 @@
       <symbol id="i-fit" viewBox="0 0 24 24">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </symbol>
+      <symbol id="i-grip" viewBox="0 0 24 24">
+        <circle class="fill" cx="9" cy="6" r="1.6" />
+        <circle class="fill" cx="15" cy="6" r="1.6" />
+        <circle class="fill" cx="9" cy="12" r="1.6" />
+        <circle class="fill" cx="15" cy="12" r="1.6" />
+        <circle class="fill" cx="9" cy="18" r="1.6" />
+        <circle class="fill" cx="15" cy="18" r="1.6" />
+      </symbol>
       <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></symbol>
       <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
       <symbol id="i-pin" viewBox="0 0 24 24">
@@ -311,12 +319,6 @@
               >
             </label>
           </fieldset>
-          <fieldset>
-            <legend>タイムライン</legend>
-            <label class="check"
-              ><input type="checkbox" id="seekPlay" checked /> クリックした位置からすぐ再生する</label
-            >
-          </fieldset>
         </div>
       </aside>
 
@@ -366,7 +368,7 @@
         <canvas id="wave" width="1600" height="120" aria-label="波形タイムライン"></canvas>
         <p class="hint tl-legend">
           <i class="lg lg-beat"></i>拍 <i class="lg lg-key"></i>地点の開始時刻 <i class="lg lg-head"></i>再生位置
-          ・クリックでその位置へ ・Space で再生 / 一時停止
+          ・クリックでその位置を表示 ・Space で再生 / 一時停止
         </p>
 
         <details class="keyframes" open>

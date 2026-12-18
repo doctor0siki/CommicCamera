@@ -96,7 +96,6 @@ function saveProject() {
       bpm: bpmValue(),
       beats: +$('beats').value,
       autoBeat: $('autoBeat').checked,
-      seekPlay: $('seekPlay').checked,
       metro: $('metro').checked,
       metroVolume: +$('metroVolume').value,
     },
@@ -123,7 +122,6 @@ async function loadProject(file) {
     $('bpm').value = p.bpm;
     $('beats').value = p.beats;
     $('autoBeat').checked = p.autoBeat;
-    $('seekPlay').checked = p.seekPlay;
     $('metro').checked = p.metro;
     $('metroVolume').value = p.metroVolume;
     $('metroVolText').textContent = $('metroVolume').value + '%';

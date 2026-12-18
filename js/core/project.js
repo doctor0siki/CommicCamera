@@ -14,7 +14,6 @@ export function buildProject({ imageData, points, firstStart, settings, audio })
     bpm: settings.bpm,
     beats: settings.beats,
     autoBeat: settings.autoBeat,
-    seekPlay: settings.seekPlay,
     metro: settings.metro,
     metroVolume: settings.metroVolume,
     audio: audio || null,
@@ -53,7 +52,6 @@ export function parseProject(p) {
     bpm: clamp(val(p.bpm, 180), 20, 400),
     beats: [1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
     autoBeat: p.autoBeat !== false,
-    seekPlay: p.seekPlay !== false,
     metro: p.metro !== false,
     metroVolume: clamp(val(p.metroVolume, 45), 0, 100),
     // BGM は dataURL のときだけ読む（外部の URL を渡されてもブラウザに通信させない）

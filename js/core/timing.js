@@ -90,6 +90,19 @@ export function swapShots(points, i, j) {
 }
 
 /**
+ * 一覧のドラッグでの並べ替え：from 番目のカメラの中身を to 番目へ移し、あいだを詰める。
+ * 時刻（停止・移動）は位置に残るので、どの地点の開始時刻も変わらない
+ */
+export function moveShot(points, from, to) {
+  if (from === to) return;
+  const times = points.map((p) => ({ hold: p.hold, travel: p.travel })),
+    shots = points.slice(),
+    [moved] = shots.splice(from, 1);
+  shots.splice(to, 0, moved);
+  shots.forEach((p, i) => (points[i] = { ...p, ...times[i] }));
+}
+
+/**
  * 全地点の開始時刻を、曲の頭（0秒）から beat 秒ごとの格子のいちばん近い拍にそろえる。
  * 前の地点と同じ拍、または前の地点の停止時間に食い込むときは、順番を保って入る拍まで後ろへ送る。
  * 停止時間は変えない。新しい1番の開始時刻を返す

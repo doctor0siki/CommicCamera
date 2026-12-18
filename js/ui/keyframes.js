@@ -3,7 +3,7 @@ import { $, setStatus, showAlert } from '../dom.js';
 import { state } from '../state.js';
 import { clamp, val } from '../core/util.js';
 import { easeNames } from '../core/camera.js';
-import { moveStart, setHold, setTravel, duplicateAfter, swapShots } from '../core/timing.js';
+import { moveStart, setHold, setTravel, duplicateAfter, swapShots, moveShot } from '../core/timing.js';
 import { cameraOf, startTimeOf, sync, pause, select, update } from '../app.js';
 import { historyBegin, historyEnd } from '../history.js';
 
@@ -36,6 +36,12 @@ export function renderTable() {
     cells.forEach((s, j) => {
       const td = document.createElement('td');
       td.textContent = s;
+      if (j === 0) {
+        td.className = 'drag-handle';
+        td.title = 'ドラッグで並べ替え（時刻はそのまま）';
+        td.prepend(gripIcon());
+        td.onpointerdown = (e) => rowDragStart(e, td, i);
+      }
       if (j === 1) {
         td.className = 'start-editable';
         td.title = 'ダブルクリックで開始時刻を編集';
@@ -74,6 +80,57 @@ export function renderTable() {
     $('points').append(tr);
     t += p.hold + p.travel;
   });
+}
+
+/** つまみのアイコン（HTML の SVG スプライトを使う） */
+function gripIcon() {
+  const ns = 'http://www.w3.org/2000/svg',
+    svg = document.createElementNS(ns, 'svg'),
+    use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#i-grip');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.append(use);
+  return svg;
+}
+
+/**
+ * 一覧の行をつまんで並べ替える。離した行の位置へカメラの中身を移す（時刻は位置に残る）
+ */
+function rowDragStart(e, handle, from) {
+  if (state.exporting || e.button !== 0) return;
+  e.preventDefault();
+  const trs = [...$('points').children];
+  let to = from;
+  const mark = () =>
+    trs.forEach((tr, k) => {
+      tr.classList.toggle('dragging', k === from);
+      tr.classList.toggle('drop-before', k === to && to < from);
+      tr.classList.toggle('drop-after', k === to && to > from);
+    });
+  handle.setPointerCapture(e.pointerId);
+  mark();
+  handle.onpointermove = (ev) => {
+    // ポインターの高さにある行。一覧の上や下にはみ出したら端の行
+    const k = trs.findIndex((tr) => ev.clientY < tr.getBoundingClientRect().bottom);
+    to = k < 0 ? trs.length - 1 : k;
+    mark();
+  };
+  const end = (commit) => {
+    handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+    if (!commit || to === from) {
+      to = -1;
+      mark();
+      trs.forEach((tr) => tr.classList.remove('dragging'));
+      return;
+    }
+    pause();
+    moveShot(state.points, from, to);
+    state.selected = to;
+    sync();
+    setStatus(`地点 ${from + 1} を ${to + 1} 番目へ移しました（時刻は保持）`);
+  };
+  handle.onpointerup = () => end(true);
+  handle.onpointercancel = () => end(false);
 }
 
 /**
