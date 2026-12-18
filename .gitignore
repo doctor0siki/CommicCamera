@@ -3,6 +3,7 @@ samples/
 *.json
 !package.json
 !package-lock.json
+!.prettierrc.json
 !.vscode/*.json
 !tests/**/*.json
 *.m4a
