@@ -719,6 +719,28 @@ test.describe('拍の検出と1拍目', () => {
     expect(Math.abs(t - second)).toBeLessThanOrEqual(0.02);
   });
 
+  test('BPM で刻むときに「ここを1拍目に」で拍と拍のあいだを選んでから検出すると、その位置が1拍目のまま', async ({
+    app: { page },
+  }) => {
+    await openImage(page);
+    await openBeat(page);
+    // 検出される拍（2.3 秒から 128 BPM）の、1拍目と2拍目のまん中を1拍目にする
+    const mid = 2.3 + 60 / 128 / 2;
+    await seek(page, mid);
+    await page.locator('#setDownbeat').click();
+    await expect(page.locator('#status')).toContainText('1拍目にしました');
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#status')).toContainText('個見つけました');
+    await expect(page.locator('#beatMode')).toBeChecked();
+    expect(Math.abs(+(await page.locator('#beatOrigin').inputValue()) - mid)).toBeLessThanOrEqual(0.02);
+    // 全音符（1小節）の格子も、選んだ位置から数える
+    await page.locator('#grid [data-beats="4"]').click();
+    await seek(page, mid + 0.1);
+    await clickMap(page, 0.5, 0.5);
+    const [t] = await seconds(page);
+    expect(Math.abs(t - mid)).toBeLessThanOrEqual(0.02);
+  });
+
   test('「ここを1拍目に」で選んだ1拍目は、保存して読み込んでも変わらない', async ({ app: { page } }, testInfo) => {
     await openImage(page);
     await openBeat(page);
@@ -759,6 +781,28 @@ test.describe('拍の検出と1拍目', () => {
     await clickMap(page, 0.5, 0.5);
     const [t] = await seconds(page);
     expect(Math.abs(t - (2.3 + beat))).toBeLessThanOrEqual(0.02);
+  });
+
+  test('検出した拍に合わせているあいだは、1拍目の欄に選んでいる拍の時刻を出す（OFF にするとその位置で刻む）', async ({
+    app: { page },
+  }) => {
+    await openImage(page);
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    const value = async () => +(await page.locator('#beatOrigin').inputValue());
+    // 頭の 2.3 秒は無音。最初の拍は 2.3 秒（お知らせにも1拍目の時刻を出す）
+    await expect(page.locator('#status')).toContainText(/1拍目は 2\.(28|29|30|31|32) 秒/);
+    await expect.poll(value).toBeGreaterThan(2.28);
+    expect(await value()).toBeLessThan(2.32);
+    // 1拍後ろへ：2.3 + 60 / 128 秒
+    const second = 2.3 + 60 / 128;
+    await page.locator('#downbeatNext').click();
+    await expect.poll(async () => Math.abs((await value()) - second)).toBeLessThanOrEqual(0.02);
+    // OFF にしても、1拍目の位置はそのまま
+    await page.locator('#beatMode').uncheck();
+    await expect(page.locator('#beatOrigin')).toBeEnabled();
+    expect(Math.abs((await value()) - second)).toBeLessThanOrEqual(0.02);
   });
 
   test('BPM で刻むときは、「1拍目を1拍後ろへ」で1拍目の位置が 60 ÷ BPM 秒動く', async ({ app: { page } }) => {

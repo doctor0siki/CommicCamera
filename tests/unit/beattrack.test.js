@@ -48,6 +48,22 @@ describe('detectBeats：音から拍の時刻を1つずつ見つける', () => {
     expect(recall(truth, found)).toBeGreaterThanOrEqual(0.95);
   });
 
+  it('低い打音が 3+3+2 で鳴る曲（174 BPM）でも、2/3 の速さ（116 BPM・3連）で取らない', () => {
+    // 2/3 の速さで取ると、拍の 2/3 が本当の拍から外れる。倍・半分の速さで迷うのは別のテストで見る
+    const truth = steadyBeats(0.5, 174, 40),
+      found = detectBeats(beatSamples(truth, 40, RATE, { tresillo: true }), RATE);
+    expect(found.length).toBeGreaterThan(10);
+    expect(precision(truth, found)).toBeGreaterThanOrEqual(0.95);
+  });
+
+  it('テンポが一定の曲は、途中に裏拍だけが鳴る区間（イントロからメロへの変わり目など）があっても、拍が裏拍へずれない', () => {
+    // 拍を1つずつ追いかけると、裏拍だけの区間で裏拍に乗り移る。曲全体に合う一定の格子を選べば、ずれない
+    const truth = steadyBeats(0.5, 140, 200),
+      found = detectBeats(beatSamples(truth, 200, RATE, { offbeat: [[40, 52]] }), RATE);
+    expect(recall(truth, found)).toBeGreaterThanOrEqual(0.95);
+    expect(precision(truth, found)).toBeGreaterThanOrEqual(0.95);
+  });
+
   it('BPM を指定すると、その速さで拍を取る（倍・半分の速さに直すとき）', () => {
     const truth = steadyBeats(1, 128, 30),
       samples = beatSamples(truth, 30, RATE),

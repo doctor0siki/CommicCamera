@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { beatList, gridTimes, nearestIndex, shiftFirst, shiftOrigin } from '../../js/core/beats.js';
+import { alignFirst, beatList, gridTimes, nearestIndex, shiftFirst, shiftOrigin } from '../../js/core/beats.js';
 
 const ts = (list) => list.map((b) => Math.round(b.t * 1000) / 1000);
 const ns = (list) => list.map((b) => b.n);
@@ -93,5 +93,37 @@ describe('shiftOrigin（BPM で刻むときの1拍目を1拍ずらす）', () =>
   it('0 秒より前へは、代わりに3拍後ろへ', () => {
     expect(shiftOrigin(0.2, 0.5, -1)).toBeCloseTo(1.7);
     expect(shiftOrigin(0, 0.5, -1)).toBeCloseTo(1.5);
+  });
+});
+
+describe('alignFirst：検出し直したとき、それまでの1拍目 keep に合わせて1拍目を決める', () => {
+  const times = [1, 1.5, 2, 2.5, 3];
+  const round = (list) => list.map((t) => Math.round(t * 1000) / 1000);
+
+  it('keep が検出した拍の近く（1/4 拍以内）なら、拍はそのままで、いちばん近い拍を1拍目にする', () => {
+    const r = alignFirst(times, 1.6);
+    expect(r.times).toEqual(times);
+    expect(r.first).toBe(1);
+  });
+
+  it('keep が拍と拍のあいだ（1/4 拍より離れている）なら、拍の間隔はそのままで、keep に拍が来るよう全体をずらす', () => {
+    const r = alignFirst(times, 1.75);
+    expect(round(r.times)).toEqual([1.25, 1.75, 2.25, 2.75, 3.25]);
+    expect(r.first).toBe(1);
+  });
+
+  it('keep が最初の拍より前でも、拍の間隔の格子で数えたずれの分だけずらす（何拍分も動かさない）', () => {
+    const r = alignFirst(times, 0.27);
+    expect(round(r.times)).toEqual([0.77, 1.27, 1.77, 2.27, 2.77]);
+  });
+
+  it('ずらして 0 秒より前になった拍は落とす', () => {
+    const r = alignFirst([0.1, 0.5, 0.9, 1.3], 0.7);
+    expect(round(r.times)).toEqual([0.3, 0.7, 1.1, 1.5]);
+    expect(round(alignFirst([0.1, 0.5, 0.9, 1.3], 0.35).times)).toEqual([0.35, 0.75, 1.15]);
+  });
+
+  it('拍が無いときは、そのまま返す', () => {
+    expect(alignFirst([], 1)).toEqual({ times: [], first: 0 });
   });
 });

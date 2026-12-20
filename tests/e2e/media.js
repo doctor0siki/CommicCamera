@@ -72,9 +72,18 @@ export function makeWav(seconds = 2, rate = 22050) {
  * 拍の時刻 beats（秒）に低い打音、拍と拍のまん中に小さなハイハットを鳴らす音（モノラル）。
  * 最初の拍から後ろは、ずっと鳴り続ける低い音（立ち上がりの無い音）を重ねる。拍の検出のテストに使う
  */
-export function beatSamples(beats, seconds, rate = 22050, { thin = null, half = false } = {}) {
+export function beatSamples(
+  beats,
+  seconds,
+  rate = 22050,
+  { thin = null, half = false, tresillo = false, offbeat = [] } = {},
+) {
   // thin = [from, to]：その区間は音を薄くする（4拍に1回だけ小さく打ち、ハイハットも鳴らさない）
   // half = true：低い打音は2拍に1回だけ（間の拍は軽い音だけ）。倍と半分の速さで迷いやすい曲
+  // tresillo = true：1小節（4拍＝8分音符8つ）の低い打音を 3+3+2 で打つ（8分音符の 0・3・6 番目）。
+  //   打音が 8分音符3つごとに並ぶので、2/3 の速さ（3連）と迷いやすい曲
+  // offbeat = [[from, to], …]：その区間は低い打音を止め、拍と拍のまん中（裏拍）に強めの音だけを鳴らす。
+  //   拍を追いかけると、そこで裏拍に乗り移りやすい
   const out = new Float32Array(Math.round(seconds * rate));
   let seed = 7;
   const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
@@ -83,7 +92,25 @@ export function beatSamples(beats, seconds, rate = 22050, { thin = null, half = 
     for (let i = 0; i < len * rate && from + i < out.length; i++) out[from + i] += f(i / rate);
   };
   const kick = (u) => Math.sin(2 * Math.PI * (55 + 100 * Math.exp(-u * 30)) * u) * Math.exp(-u * 12);
+  if (tresillo) {
+    beats.forEach((t, k) => {
+      const next = beats[k + 1] ?? t + (t - beats[k - 1]),
+        eighths = [t, (t + next) / 2];
+      eighths.forEach((u0, j) => {
+        const i = (k % 4) * 2 + j;
+        if ([0, 3, 6].includes(i)) put(u0, 0.2, (u) => kick(u) * 0.7);
+        if (i === 2 || i === 6) put(u0, 0.08, (u) => noise() * Math.exp(-u * 40) * 0.5);
+        put(u0, 0.03, (u) => noise() * Math.exp(-u * 90) * 0.12);
+      });
+    });
+    for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i]));
+    return out;
+  }
   beats.forEach((t, k) => {
+    if (offbeat.some(([a, b]) => t >= a && t < b)) {
+      if (k < beats.length - 1) put((t + beats[k + 1]) / 2, 0.1, (u) => noise() * Math.exp(-u * 40) * 0.5);
+      return;
+    }
     const quiet = thin && t >= thin[0] && t < thin[1];
     if (quiet && k % 4) return;
     if (half && k % 2) put(t, 0.04, (u) => noise() * Math.exp(-u * 70) * 0.3);
