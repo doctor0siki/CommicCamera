@@ -25,10 +25,19 @@ export const state = {
   spacePanned: false,
   /** クオンタイズの格子の細かさ（拍の数。0.5 = 8分音符・1 = 4分音符 … 16 = 4小節） */
   grid: 1,
+  /** 検出した拍（音源の秒・小さい順。BGM を開き直すと空に戻る） */
+  beatTimes: [],
+  /** 検出した拍のうち、1拍目にする拍の番号 */
+  beatFirst: 0,
   /** 1番の地点の開始時刻（秒） */
   firstStart: 0,
   /** 再生位置（秒） */
   current: 0,
+  /** 再生速度（0.5・0.75・1。試聴だけで、書き出しはいつも 1。保存しない） */
+  speed: 1,
+  /** 波形の倍率（core/view.js の ZOOMS）と、見える範囲の始まり（秒）。保存しない */
+  waveZoom: 1,
+  waveStart: 0,
   playing: false,
   /** 再生のたびに増やし、古い再生の処理を止める */
   playToken: 0,

@@ -1,7 +1,7 @@
 // 画面の動きを固めるテスト。id は画面の部品を指すので、変えるときはここも直す
 import { readFile } from 'node:fs/promises';
 import { test, expect, openImage, openAudio, clickMap, rows, startTimes } from './fixtures.js';
-import { makePng } from './media.js';
+import { makePng, makeBeatWav } from './media.js';
 
 test.describe('起動', () => {
   test('エラーなく開き、書き出し形式を表示する', async ({ app: { page, errors } }) => {
@@ -635,6 +635,220 @@ test.describe('波形タイムライン', () => {
   });
 });
 
+test.describe('拍の検出と1拍目', () => {
+  /** 頭に 2.3 秒の無音がある BPM 128 の BGM を開く */
+  async function openBeat(page) {
+    await page.locator('#audioFile').setInputFiles({ name: 'beat.wav', mimeType: 'audio/wav', buffer: makeBeatWav() });
+    await expect(page.locator('#audioName')).toHaveText('beat.wav');
+  }
+  /** 再生位置を t 秒にする（シークバー） */
+  const seek = (page, t) => page.locator('#scrub').fill(String(t));
+  const bpm = async (page) => +(await page.locator('#bpm').inputValue());
+  const seconds = async (page) => (await startTimes(page)).map((s) => parseFloat(s));
+
+  test('拍を自動で検出すると、頭の無音を飛ばして検出した拍に合わせる', async ({ app: { page, errors } }) => {
+    await openImage(page);
+    await openBeat(page);
+    await expect(page.locator('#beatMode')).toBeDisabled();
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    await expect(page.locator('#bpm')).toBeDisabled();
+    expect(Math.abs((await bpm(page)) - 128)).toBeLessThan(0.5);
+    await expect(page.locator('#beatInfo')).toContainText('検出した拍');
+    // 再生位置 2.4 秒で地点を足すと、いちばん近い拍（2.3 秒）に吸い付く
+    await seek(page, 2.4);
+    await clickMap(page, 0.5, 0.5);
+    const [t] = await seconds(page);
+    expect(Math.abs(t - 2.3)).toBeLessThanOrEqual(0.02);
+    expect(errors).toEqual([]);
+  });
+
+  test('Undo 1回で検出の前に戻る', async ({ app: { page } }) => {
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    await page.locator('#undo').click();
+    await expect(page.locator('#beatMode')).not.toBeChecked();
+    await expect(page.locator('#bpm')).toBeEnabled();
+    await expect(page.locator('#bpm')).toHaveValue('120');
+  });
+
+  test('「検出した拍に合わせる」を OFF にすると、平均の BPM で刻む', async ({ app: { page } }) => {
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    await page.locator('#beatMode').uncheck();
+    await expect(page.locator('#bpm')).toBeEnabled();
+    expect(Math.abs((await bpm(page)) - 128)).toBeLessThan(0.5);
+    await expect(page.locator('#beatInfo')).toContainText('格子');
+  });
+
+  test('BPM で刻むときは、1拍目の位置から格子を作る', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#beatOrigin').fill('0.3');
+    await page.locator('#beatOrigin').press('Enter');
+    await clickMap(page, 0.5, 0.5);
+    await clickMap(page, 0.6, 0.5);
+    expect(await startTimes(page)).toEqual(['0.30 s', '1.30 s']);
+  });
+
+  test('「ここを1拍目に」で再生位置を1拍目の位置にする', async ({ app: { page } }) => {
+    await openAudio(page, 4);
+    await seek(page, 1.25);
+    await page.locator('#setDownbeat').click();
+    await expect(page.locator('#beatOrigin')).toHaveValue('1.25');
+  });
+
+  test('「ここを1拍目に」で選んだ1拍目は、拍を検出し直しても変わらない', async ({ app: { page } }) => {
+    await openImage(page);
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    // 2拍目（2.3 + 60 / 128 秒）を1拍目にしてから、もう一度検出する
+    const second = 2.3 + 60 / 128;
+    await seek(page, second);
+    await page.locator('#setDownbeat').click();
+    await expect(page.locator('#status')).toContainText('1拍目にしました');
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#status')).toContainText('個見つけました');
+    // 全音符（1小節）の格子は、選んだ1拍目から数える
+    await page.locator('#grid [data-beats="4"]').click();
+    await seek(page, second + 0.1);
+    await clickMap(page, 0.5, 0.5);
+    const [t] = await seconds(page);
+    expect(Math.abs(t - second)).toBeLessThanOrEqual(0.02);
+  });
+
+  test('BPM で刻むときに「ここを1拍目に」で拍と拍のあいだを選んでから検出すると、その位置が1拍目のまま', async ({
+    app: { page },
+  }) => {
+    await openImage(page);
+    await openBeat(page);
+    // 検出される拍（2.3 秒から 128 BPM）の、1拍目と2拍目のまん中を1拍目にする
+    const mid = 2.3 + 60 / 128 / 2;
+    await seek(page, mid);
+    await page.locator('#setDownbeat').click();
+    await expect(page.locator('#status')).toContainText('1拍目にしました');
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#status')).toContainText('個見つけました');
+    await expect(page.locator('#beatMode')).toBeChecked();
+    expect(Math.abs(+(await page.locator('#beatOrigin').inputValue()) - mid)).toBeLessThanOrEqual(0.02);
+    // 全音符（1小節）の格子も、選んだ位置から数える
+    await page.locator('#grid [data-beats="4"]').click();
+    await seek(page, mid + 0.1);
+    await clickMap(page, 0.5, 0.5);
+    const [t] = await seconds(page);
+    expect(Math.abs(t - mid)).toBeLessThanOrEqual(0.02);
+  });
+
+  test('「ここを1拍目に」で選んだ1拍目は、保存して読み込んでも変わらない', async ({ app: { page } }, testInfo) => {
+    await openImage(page);
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    const second = 2.3 + 60 / 128;
+    await seek(page, second);
+    await page.locator('#setDownbeat').click();
+    await expect(page.locator('#status')).toContainText('1拍目にしました');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#saveProject').click()]);
+    const file = testInfo.outputPath('project.json');
+    await download.saveAs(file);
+
+    await page.reload();
+    await page.locator('#projectFile').setInputFiles(file);
+    await expect(page.locator('#status')).toHaveText('プロジェクトを読み込みました');
+    await expect(page.locator('#beatMode')).toBeChecked();
+    // 全音符（1小節）の格子は、選んだ1拍目から数える
+    await page.locator('#grid [data-beats="4"]').click();
+    await seek(page, second + 0.1);
+    await clickMap(page, 0.5, 0.5);
+    const [t] = await seconds(page);
+    expect(Math.abs(t - second)).toBeLessThanOrEqual(0.02);
+  });
+
+  test('「1拍目を1拍後ろへ」「1拍前へ」で、小節の頭が1拍ずつ動く（検出した拍）', async ({ app: { page } }) => {
+    await openImage(page);
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    const beat = 60 / 128;
+    await page.locator('#downbeatNext').click();
+    await page.locator('#downbeatNext').click();
+    await page.locator('#downbeatPrev').click();
+    // 1拍目は 2.3 秒の次の拍。全音符（1小節）の格子はそこから数える
+    await page.locator('#grid [data-beats="4"]').click();
+    await seek(page, 2.3 + beat + 0.1);
+    await clickMap(page, 0.5, 0.5);
+    const [t] = await seconds(page);
+    expect(Math.abs(t - (2.3 + beat))).toBeLessThanOrEqual(0.02);
+  });
+
+  test('検出した拍に合わせているあいだは、1拍目の欄に選んでいる拍の時刻を出す（OFF にするとその位置で刻む）', async ({
+    app: { page },
+  }) => {
+    await openImage(page);
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    const value = async () => +(await page.locator('#beatOrigin').inputValue());
+    // 頭の 2.3 秒は無音。最初の拍は 2.3 秒（お知らせにも1拍目の時刻を出す）
+    await expect(page.locator('#status')).toContainText(/1拍目は 2\.(28|29|30|31|32) 秒/);
+    await expect.poll(value).toBeGreaterThan(2.28);
+    expect(await value()).toBeLessThan(2.32);
+    // 1拍後ろへ：2.3 + 60 / 128 秒
+    const second = 2.3 + 60 / 128;
+    await page.locator('#downbeatNext').click();
+    await expect.poll(async () => Math.abs((await value()) - second)).toBeLessThanOrEqual(0.02);
+    // OFF にしても、1拍目の位置はそのまま
+    await page.locator('#beatMode').uncheck();
+    await expect(page.locator('#beatOrigin')).toBeEnabled();
+    expect(Math.abs((await value()) - second)).toBeLessThanOrEqual(0.02);
+  });
+
+  test('BPM で刻むときは、「1拍目を1拍後ろへ」で1拍目の位置が 60 ÷ BPM 秒動く', async ({ app: { page } }) => {
+    await openImage(page);
+    await page.locator('#downbeatNext').click();
+    await expect(page.locator('#beatOrigin')).toHaveValue('0.5');
+    await page.locator('#downbeatPrev').click();
+    await expect(page.locator('#beatOrigin')).toHaveValue('0');
+    // 0 秒より前へは、代わりに3拍後ろへ
+    await page.locator('#downbeatPrev').click();
+    await expect(page.locator('#beatOrigin')).toHaveValue('1.5');
+  });
+
+  test('BGM を外すと、検出した拍は消えて BPM で刻む', async ({ app: { page } }) => {
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    await page.locator('#removeAudio').click();
+    await page.locator('#confirmOk').click();
+    await expect(page.locator('#beatMode')).not.toBeChecked();
+    await expect(page.locator('#beatMode')).toBeDisabled();
+    await expect(page.locator('#detectBeats')).toBeDisabled();
+    await expect(page.locator('#bpm')).toBeEnabled();
+  });
+
+  test('検出した拍はプロジェクトに保存され、読み込むと戻る', async ({ app: { page } }, testInfo) => {
+    await openImage(page);
+    await openBeat(page);
+    await page.locator('#detectBeats').click();
+    await expect(page.locator('#beatMode')).toBeChecked();
+    const before = await page.locator('#bpm').inputValue();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#saveProject').click()]);
+    const file = testInfo.outputPath('project.json');
+    await download.saveAs(file);
+    const json = JSON.parse(await readFile(file, 'utf8'));
+    expect(json.beatMode).toBe('detected');
+    expect(json.beatTimes.length).toBeGreaterThan(10);
+
+    await page.reload();
+    await page.locator('#projectFile').setInputFiles(file);
+    await expect(page.locator('#status')).toHaveText('プロジェクトを読み込みました');
+    await expect(page.locator('#beatMode')).toBeChecked();
+    await expect(page.locator('#bpm')).toHaveValue(before);
+  });
+});
+
 test.describe('BPM', () => {
   test('クリック音量は初期値 80% で、100% まで上げられる', async ({ app: { page } }) => {
     await expect(page.locator('#metroVolume')).toHaveValue('80');
@@ -1108,5 +1322,98 @@ test.describe('削除するときは確かめる', () => {
     await expect(dialog(page)).toBeHidden();
     await expect(page.locator('#play')).toHaveAttribute('aria-label', '再生');
     expect(await rows(page)).toHaveLength(1);
+  });
+});
+
+test.describe('波形の拡大と再生速度', () => {
+  const now = async (page) => +(await page.locator('#scrub').inputValue());
+  /** 波形の下の「×4 ｜ 0.00〜5.00 秒」を [倍率, 始まり, 終わり] にする */
+  const range = async (page) => {
+    const m = (await page.locator('#waveRange').textContent()).match(/×(\d+) ｜ ([\d.]+)〜([\d.]+) 秒/);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  };
+  /** 波形の横の割合 fx の所 */
+  const waveAt = async (page, fx) => {
+    const b = await page.locator('#wave').boundingBox();
+    return [b.x + b.width * fx, b.y + b.height / 2];
+  };
+
+  test('0.5倍で再生すると、時間の半分だけ進む', async ({ app: { page, errors } }) => {
+    await openAudio(page, 10);
+    await page.locator('#speed [data-speed="0.5"]').click();
+    await expect(page.locator('#speed [data-speed="0.5"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#play').click();
+    await page.waitForTimeout(1200);
+    await page.locator('#play').click();
+    const t = await now(page);
+    expect(t).toBeGreaterThan(0.35);
+    expect(t).toBeLessThan(0.9);
+    expect(errors).toEqual([]);
+  });
+
+  test('再生中に速度を変えても、その位置から続ける', async ({ app: { page } }) => {
+    await openAudio(page, 10);
+    await page.locator('#play').click();
+    await page.waitForTimeout(600);
+    await page.locator('#speed [data-speed="0.5"]').click();
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '一時停止');
+    const t = await now(page);
+    expect(t).toBeGreaterThan(0.3);
+    await page.locator('#play').click();
+  });
+
+  test('＋で拡大すると見える範囲が狭くなり、クリックした所の秒へ移る', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    expect(await range(page)).toEqual([1, 0, 20]);
+    await page.locator('#waveIn').click();
+    await page.locator('#waveIn').click();
+    expect(await range(page)).toEqual([4, 0, 5]);
+    const [x, y] = await waveAt(page, 0.5);
+    await page.mouse.click(x, y);
+    expect(Math.abs((await now(page)) - 2.5)).toBeLessThanOrEqual(0.05);
+  });
+
+  test('拡大は 32 倍まで、縮小は 1 倍まで', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    for (let i = 0; i < 7; i++) if (await page.locator('#waveIn').isEnabled()) await page.locator('#waveIn').click();
+    expect((await range(page))[0]).toBe(32);
+    await expect(page.locator('#waveIn')).toBeDisabled();
+    for (let i = 0; i < 7; i++) if (await page.locator('#waveOut').isEnabled()) await page.locator('#waveOut').click();
+    expect(await range(page)).toEqual([1, 0, 20]);
+    await expect(page.locator('#waveOut')).toBeDisabled();
+  });
+
+  test('拡大したまま再生すると、再生位置が見える範囲から出ない', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    for (let i = 0; i < 5; i++) await page.locator('#waveIn').click();
+    await page.locator('#play').click();
+    await page.waitForTimeout(1500);
+    await page.locator('#play').click();
+    const t = await now(page),
+      [, from, to] = await range(page);
+    expect(t).toBeGreaterThan(0.8);
+    expect(t).toBeGreaterThanOrEqual(from - 0.01);
+    expect(t).toBeLessThanOrEqual(to + 0.01);
+  });
+
+  test('⌘（Ctrl）＋ホイールで、マウスの下の時刻を動かさずに拡大する', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    const [x, y] = await waveAt(page, 0.5);
+    await page.mouse.move(x, y);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    expect(await range(page)).toEqual([2, 5, 15]);
+  });
+
+  test('拡大中は横スクロールで見える範囲を動かす', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    await page.locator('#waveIn').click();
+    await page.locator('#waveIn').click();
+    const [x, y] = await waveAt(page, 0.5);
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(300, 0);
+    const [, from] = await range(page);
+    expect(from).toBeGreaterThan(0);
   });
 });

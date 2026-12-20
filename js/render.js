@@ -2,7 +2,10 @@
 import { $ } from './dom.js';
 import { state, audio } from './state.js';
 import { W, H } from './core/camera.js';
-import { ready, sheet, cameraOf, transitionOf, startTimeOf, total, bpmValue } from './app.js';
+import { ready, sheet, cameraOf, transitionOf, startTimeOf, total, beats } from './app.js';
+import { onEvery } from './core/beats.js';
+import { viewOf, follow } from './core/view.js';
+import { peakAt } from './core/peaks.js';
 import { offset } from './audio.js';
 
 export const map = $('map');
@@ -255,8 +258,16 @@ export function waveDraw() {
     wc.font = `16px ${c.font}`;
     wc.textAlign = 'center';
     wc.fillText('BGMまたはカメラ地点を追加してください', w / 2, h / 2);
+    waveRangeText(0, 0);
     return;
   }
+
+  // 見える範囲（拡大しているときは一部）。再生中は再生位置を範囲の中に保つ
+  if (state.playing) state.waveStart = follow(viewOf(d, state.waveZoom, state.waveStart), current, d);
+  const { from, span } = viewOf(d, state.waveZoom, state.waveStart),
+    xOf = (t) => ((t - from) / span) * w;
+  state.waveStart = from;
+  waveRangeText(from, span);
 
   // 波形
   const mid = 59;
@@ -265,42 +276,44 @@ export function waveDraw() {
   wc.beginPath();
   if (audio.buffer && audio.peaks)
     for (let x = 0; x < w; x++) {
-      const t = offset() + (x / w) * d;
+      const t = offset() + from + (x / w) * span;
       if (t > audio.buffer.duration) break;
-      const k = Math.min(audio.peaks.length - 1, Math.floor((t / audio.buffer.duration) * audio.peaks.length)),
-        v = audio.peaks[k] * 43;
+      // 1ピクセルにかかる時間の、いちばん大きい振幅（拡大しても立ち上がりが本当の位置に出る）
+      const v = peakAt(audio.peaks, audio.buffer.duration, t, t + span / w) * 43;
       wc.moveTo(x, mid - v);
       wc.lineTo(x, mid + v);
     }
   wc.stroke();
 
-  // 拍線（青）。曲の頭（0秒）から刻む。混み合うときは間引く
-  const beat = 60 / bpmValue(),
-    stride = Math.max(1, Math.ceil((4 * d) / w / beat));
-  for (let j = 0; j * beat <= d; j += stride) {
-    const x = ((j * beat) / d) * w;
-    wc.fillStyle = alpha(c.beat, j % 4 === 0 ? 0.55 : 0.22);
-    wc.fillRect(x, 15, j % 4 === 0 ? 2 : 1, 88);
+  // 拍線（青）。1拍目から数えて4拍ごとに濃く。混み合うときは間引く
+  const list = beats(d).filter((b) => b.t >= from && b.t <= from + span),
+    stride = Math.max(1, Math.ceil((4 * list.length) / w));
+  for (const b of list) {
+    if (!onEvery(b.n, stride)) continue;
+    const accent = onEvery(b.n, 4);
+    wc.fillStyle = alpha(c.beat, accent ? 0.55 : 0.22);
+    wc.fillRect(xOf(b.t), 15, accent ? 2 : 1, 88);
   }
 
   // 秒の目盛り
-  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => d / x <= 12) || 600;
+  const step = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => span / x <= 12) || 600,
+    digits = step < 0.1 ? 2 : step < 1 ? 1 : 0;
   wc.font = `12px ${c.font}`;
   wc.textAlign = 'left';
-  for (let t = 0; t <= d; t += step) {
-    const x = (t / d) * w;
+  for (let t = Math.ceil(from / step - 1e-9) * step; t <= from + span + 1e-9; t += step) {
+    const x = xOf(t);
     wc.fillStyle = c.grid;
     wc.fillRect(x, 14, 1, 88);
     wc.fillStyle = c.text;
-    wc.fillText(t.toFixed(step < 1 ? 1 : 0) + 's', x + 3, 116);
+    wc.fillText(t.toFixed(digits) + 's', x + 3, 116);
   }
 
   // 地点の開始時刻（琥珀色。地図の番号と同じ色）
   wc.font = `bold 12px ${c.font}`;
   points.forEach((p, i) => {
     const t = startTimeOf(i);
-    if (t > d) return;
-    const x = (t / d) * w;
+    if (t > d || t < from || t > from + span) return;
+    const x = xOf(t);
     wc.fillStyle = c.keyframe;
     wc.fillRect(x, 0, i === selected ? 3 : 2, 100);
     wc.fillText(String(i + 1), x + 5, 12);
@@ -308,5 +321,11 @@ export function waveDraw() {
 
   // 再生位置
   wc.fillStyle = c.playhead;
-  wc.fillRect(Math.min(w - 2, (current / d) * w), 0, 2, h);
+  if (current >= from && current <= from + span) wc.fillRect(Math.min(w - 2, xOf(current)), 0, 2, h);
+}
+
+/** 波形の下に倍率と見えている範囲を出す */
+function waveRangeText(from, span) {
+  const el = $('waveRange');
+  if (el) el.textContent = `×${state.waveZoom} ｜ ${from.toFixed(2)}〜${(from + span).toFixed(2)} 秒`;
 }

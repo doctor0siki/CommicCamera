@@ -4,6 +4,7 @@ import { state, audio } from './state.js';
 import { clamp, val } from './core/util.js';
 import { A, point, camera, transition, cameraAt, startTime, cameraTotal } from './core/camera.js';
 import { layoutSheet } from './core/sheet.js';
+import { beatList, gridTimes } from './core/beats.js';
 import { drawFrame, mapDraw, waveDraw, preview } from './render.js';
 import { audioContext, offset, startAudio, stopAudio, audioRefresh } from './audio.js';
 import { metroStart, metroStop } from './metronome.js';
@@ -58,9 +59,37 @@ export function bpmValue() {
   return clamp(val($('bpm').value, 120) || 120, 20, 400);
 }
 
-/** クオンタイズの格子の間隔（秒） */
+/** クオンタイズの格子の間隔（秒。BPM で刻むとき） */
 export function beatInterval() {
   return (60 / bpmValue()) * state.grid;
+}
+
+/** BPM で刻むときの1拍目の位置（動画の秒） */
+export function beatOriginValue() {
+  return clamp(val($('beatOrigin').value), 0, 3600);
+}
+
+/** 検出した拍に合わせているか（検出した拍が2つ以上あるときだけ） */
+export const detectedMode = () => $('beatMode').checked && state.beatTimes.length >= 2;
+
+/** 動画の 0〜end 秒の拍（拍の線・クリック音・格子の元。core/beats.js） */
+export function beats(end = total()) {
+  return beatList(
+    {
+      mode: detectedMode() ? 'detected' : 'bpm',
+      bpm: bpmValue(),
+      origin: beatOriginValue(),
+      times: state.beatTimes,
+      first: state.beatFirst,
+      offset: offset(),
+    },
+    end,
+  );
+}
+
+/** クオンタイズの格子（動画の秒の一覧）。地点が動画の後ろにはみ出しても吸い付けるよう、少し先まで作る */
+export function gridList() {
+  return gridTimes(beats(Math.max(total(), cameraLength()) + 60), state.grid);
 }
 
 /** 再生位置を t にして、時計・シークバー・波形を更新する */
@@ -197,14 +226,16 @@ export async function play() {
       await audioContext().resume();
       if (token !== state.playToken || !state.playing) return;
     }
+    // 再生速度 rate：時計が 1 秒進むと、動画は rate 秒進む
     const base = state.current,
+      rate = state.speed,
       now = () => (useAudioClock ? audio.ac.currentTime : performance.now() / 1000),
       start = now();
-    if (audio.buffer) startAudio(base, audio.ac.destination);
-    metroStart(base, start, useAudioClock);
+    if (audio.buffer) startAudio(base, audio.ac.destination, rate);
+    metroStart(base, start, useAudioClock, rate);
     const tick = () => {
       if (!state.playing || token !== state.playToken) return;
-      const t = Math.min(total(), base + now() - start);
+      const t = Math.min(total(), base + (now() - start) * rate);
       clock(t);
       const p = at(t);
       drawFrame(preview, p);

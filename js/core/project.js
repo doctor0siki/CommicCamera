@@ -14,6 +14,10 @@ export function buildProject({ images, imageNames, points, firstStart, settings,
     firstStart,
     bpm: settings.bpm,
     beats: settings.beats,
+    beatOrigin: settings.beatOrigin,
+    beatMode: settings.beatMode,
+    beatTimes: settings.beatTimes,
+    beatFirst: settings.beatFirst,
     quantize: settings.quantize,
     metro: settings.metro,
     metroVolume: settings.metroVolume,
@@ -43,6 +47,12 @@ export function parseProject(p) {
     rotationEase: Object.hasOwn(easeNames, q.rotationEase) ? q.rotationEase : 'same',
     curve: clamp(val(q.curve), -100, 100),
   }));
+  // 検出した拍：数だけを、小さい順に。前の拍と 0.05 秒未満しか離れていないものは落とす（2つ未満なら BPM で刻む）
+  const beatTimes = [];
+  for (const t of (Array.isArray(p.beatTimes) ? p.beatTimes : [])
+    .filter((t) => typeof t === 'number' && Number.isFinite(t) && t >= 0)
+    .sort((a, b) => a - b))
+    if (!beatTimes.length || t - beatTimes.at(-1) >= 0.05) beatTimes.push(t);
   return {
     images: [...images],
     // ファイル名は画面に出すだけ（無ければ「画像 n」）
@@ -55,6 +65,10 @@ export function parseProject(p) {
     bpm: clamp(val(p.bpm, 120), 20, 400),
     // クオンタイズの細かさ（拍の数）。古いファイルの「地点間隔」もそのまま細かさとして読む
     beats: [0.5, 1, 2, 4, 8, 16].includes(+p.beats) ? +p.beats : 1,
+    beatOrigin: clamp(val(p.beatOrigin), 0, 3600),
+    beatMode: p.beatMode === 'detected' && beatTimes.length >= 2 ? 'detected' : 'bpm',
+    beatTimes,
+    beatFirst: clamp(Math.round(val(p.beatFirst)), 0, Math.max(0, beatTimes.length - 1)),
     // 古いファイルの「拍の間隔で追加」（autoBeat）は、クオンタイズの ON / OFF として読む
     quantize: (p.quantize ?? p.autoBeat) !== false,
     metro: p.metro !== false,

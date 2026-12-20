@@ -3,7 +3,7 @@ import { $, setStatus, confirmAction } from '../dom.js';
 import { state, audio } from '../state.js';
 import { point } from '../core/camera.js';
 import { buildProject, parseProject } from '../core/project.js';
-import { ready, sheet, sync, pause, seekTo, bpmValue } from '../app.js';
+import { ready, sheet, sync, pause, seekTo, bpmValue, beatOriginValue } from '../app.js';
 import { remapPoints } from '../core/sheet.js';
 import { offset, audioRefresh, clearAudio, loadAudio } from '../audio.js';
 import { historyButtons, historyReset, setHistoryLoading } from '../history.js';
@@ -195,6 +195,10 @@ function saveProject() {
     settings: {
       bpm: bpmValue(),
       beats: state.grid,
+      beatOrigin: beatOriginValue(),
+      beatMode: $('beatMode').checked && state.beatTimes.length >= 2 ? 'detected' : 'bpm',
+      beatTimes: state.beatTimes.map((t) => Math.round(t * 10000) / 10000),
+      beatFirst: state.beatFirst,
       quantize: $('quantize').checked,
       metro: $('metro').checked,
       metroVolume: +$('metroVolume').value,
@@ -220,6 +224,7 @@ async function loadProject(file) {
     await loadImages(p.images, p.imageNames, p.points);
     state.firstStart = p.firstStart;
     $('bpm').value = p.bpm;
+    $('beatOrigin').value = p.beatOrigin;
     state.grid = p.beats;
     $('quantize').checked = p.quantize;
     $('metro').checked = p.metro;
@@ -233,6 +238,10 @@ async function loadProject(file) {
       $('volume').value = p.audio.volume;
       $('audioLength').checked = p.audio.match;
       $('includeAudio').checked = p.audio.include;
+      // 検出した拍は BGM を開き直すと消えるので、BGM のあとで戻す
+      state.beatTimes = p.beatTimes;
+      state.beatFirst = p.beatFirst;
+      $('beatMode').checked = p.beatMode === 'detected';
       audioRefresh();
     }
     setStatus('プロジェクトを読み込みました');
