@@ -234,13 +234,12 @@ select:disabled {
   border-bottom: 1px solid var(--border);
 }
 .brand {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  display: flex;
   margin-right: var(--s2);
 }
-.brand b {
-  color: var(--accent);
+.brand img {
+  display: block;
+  border-radius: 8px;
 }
 .topbar-group {
   display: flex;

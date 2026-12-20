@@ -6,6 +6,7 @@
 index.html            画面の骨組み（開発用。css/ と js/ を読み込む）
 css/style.css         見た目（色・余白などのトークンは :root にまとめ、Canvas の色もここから読む）
 images/icon.png       タブのアイコン（ロゴ。README のロゴは docs/images/logo.png）
+images/logo.png       左上のロゴ
 js/
   main.js             起動：各パネルの操作をつなぐ
   state.js            編集中の状態（state）と BGM の状態（audio）
@@ -57,4 +58,4 @@ ES Modules では、関数を**呼ぶのが読み込みの後**なら問題な�
 
 ## 配布
 
-`npm run build` で `dist/ComicCamera.html`（CSS と JS、タブのアイコンを埋め込んだ1ファイル）を作る。`file://` で直接開いても動く。
+`npm run build` で `dist/ComicCamera.html`（CSS と JS、タブのアイコンと左上のロゴを埋め込んだ1ファイル）を作る。`file://` で直接開いても動く。
