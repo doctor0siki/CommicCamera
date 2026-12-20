@@ -18,6 +18,7 @@ const MAX_BPM = 240;
 const GRID_SHARE = 0.85; // 格子が 3 の拍のこの割合以上に音に乗っていれば、格子を使う
 const FIRST_SOUND_RANK = 0.9; // 曲の最初の音：大きい所（上から1割）の音の大きさの
 const FIRST_SOUND_LEVEL = 0.1; //   この割合を初めて超えた所
+const GRID_RANGE = 0.01; // 格子の間隔を、拍に当てはめた間隔からこの割合まで広く探す
 const FAST_SHARE = 0.78; // 速いほうの速さで、拍と拍の間の音が拍の音のこの割合以上あれば、速いほうを拍とする
 
 /** 長さ n（2のべき）の FFT の下ごしらえ */
@@ -106,6 +107,13 @@ function autocorr(e, lag) {
   return s / (e.length - lag);
 }
 
+/** ずらし幅 lag のまわり ±1 窓（1/4 窓刻み）での自己相関のいちばん大きい値 */
+function peakNear(e, lag) {
+  let best = -Infinity;
+  for (let d = -1; d <= 1; d += 0.25) best = Math.max(best, autocorr(e, lag + d));
+  return best;
+}
+
 /** 自己相関がいちばん強い拍の間隔（窓の数・小数）。60〜240 BPM を 0.5 BPM 刻み → 頂上のまわりを 0.05 BPM 刻みで調べる */
 function estimatePeriod(env, fps) {
   const mean = env.reduce((a, b) => a + b, 0) / env.length,
@@ -121,6 +129,20 @@ function estimatePeriod(env, fps) {
     }
   }
   if (best <= 0) return 0;
+  // 3連と迷う：2/3・3/2 の速さとも比べる。1拍だけでなく2拍・4拍あとにも同じ形がくり返す速さを選ぶ
+  // （3+3+2 のリズムは、1拍の間隔だけで比べると 2/3 の速さのほうが強く出る）
+  const metric = (bpm) => [1, 2, 4].reduce((a, k) => a + peakNear(e, k * lagOf(bpm)), 0);
+  let top = metric(arg);
+  for (const r of [2 / 3, 3 / 2]) {
+    const bpm = Math.round(arg * r * 2) / 2;
+    if (bpm < MIN_BPM || bpm > MAX_BPM) continue;
+    const v = metric(bpm);
+    if (v > top) {
+      top = v;
+      arg = bpm;
+    }
+  }
+  best = autocorr(e, lagOf(arg));
   // 頂上のまわりを 0.05 BPM 刻みで細かく
   let fine = arg;
   for (let bpm = arg - 0.5; bpm <= arg + 0.5; bpm += 0.05) {
@@ -248,6 +270,16 @@ function fitGrid(m, tracked) {
   const from = Math.max(0, a - p / 2),
     to = Math.min(m.length - 1, b + p / 2),
     count = Math.max(1, (b - a) / p);
+  // 追いかけた拍が途中で裏拍へ乗り移ると、当てはめた間隔がずれる。間隔 ±1% を、格子の端で 2 窓ずれる刻みで
+  // 広く探し、位置は 1 窓刻みで、格子の点での立ち上がりの平均がいちばん大きいものを選ぶ
+  let wide = { score: -1, p, o };
+  for (let q = p * (1 - GRID_RANGE); q <= p * (1 + GRID_RANGE); q += 2 / count)
+    for (let d = 0; d < q; d++) {
+      const score = meanAt(m, gridPoints(q, a + d, from, to));
+      if (score > wide.score) wide = { score, p: q, o: a + d };
+    }
+  p = wide.p;
+  o = wide.o;
   // 間隔は、格子の端で ±2 窓ずれる幅を 1/8 窓刻みで。位置は ±2 窓を 1/8 窓刻みで
   let best = { score: -1, p, o };
   for (let dp = -2; dp <= 2; dp += 0.125)

@@ -80,6 +80,25 @@ export function nearestIndex(times, t) {
 }
 
 /**
+ * 検出し直したときの1拍目を、それまでの1拍目 keep（音源の秒）に合わせて決める。
+ * keep が検出した拍の近く（1/4 拍以内）なら、拍はそのままで、いちばん近い拍を1拍目にする。
+ * 拍と拍のあいだなら、拍の間隔はそのままで keep に拍が来るよう全体をずらす（0 秒より前になった拍は落とす）。
+ * ずらす量は、keep のいちばん近くの拍の間隔で数えた、いちばん近い格子の点からのずれ（何拍分も動かさない）
+ */
+export function alignFirst(times, keep) {
+  if (!times.length) return { times, first: 0 };
+  const i = nearestIndex(times, keep),
+    step = times.length > 1 ? (i + 1 < times.length ? times[i + 1] - times[i] : times[i] - times[i - 1]) : 0;
+  if (!(step > 0)) return { times, first: i };
+  let d = (keep - times[i]) % step;
+  if (d > step / 2) d -= step;
+  if (d < -step / 2) d += step;
+  if (Math.abs(d) <= step / 4) return { times, first: i };
+  const moved = times.map((t) => t + d).filter((t) => t >= 0);
+  return { times: moved, first: nearestIndex(moved, keep) };
+}
+
+/**
  * 検出した拍 len 個のうち、1拍目にする拍の番号 first を dir（-1 = 前・1 = 後ろ）へ1つずらす。
  * 範囲の外になるときは、逆へ3つずらす（4拍ごとの小節の頭は同じ所になる）
  */

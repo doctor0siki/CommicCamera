@@ -4,7 +4,7 @@ import { state, audio } from '../state.js';
 import { clamp } from '../core/util.js';
 import { quantize } from '../core/timing.js';
 import { detectBeats } from '../core/beattrack.js';
-import { nearestIndex, shiftFirst, shiftOrigin } from '../core/beats.js';
+import { alignFirst, nearestIndex, shiftFirst, shiftOrigin } from '../core/beats.js';
 import {
   total,
   at,
@@ -46,6 +46,8 @@ export function beatRefresh() {
   $('beatMode').disabled = state.beatTimes.length < 2 || busy;
   if (state.beatTimes.length < 2) $('beatMode').checked = false;
   // 検出した拍に合わせているあいだは、BPM と1拍目の位置は検出した拍から決まる
+  // （1拍目の欄には選んでいる拍の時刻を出す。OFF にすると、その位置から BPM で刻む）
+  if (detected) $('beatOrigin').value = +Math.max(0, state.beatTimes[state.beatFirst] - offset()).toFixed(3);
   $('bpm').disabled = $('beatOrigin').disabled = detected || busy;
   $('setDownbeat').disabled = busy;
   $('downbeatPrev').disabled = busy;
@@ -191,11 +193,16 @@ export function bindTimeline() {
     }
     // それまでの1拍目（音源の秒）にいちばん近い拍を、新しい1拍目にする
     const keep = detectedMode() ? state.beatTimes[state.beatFirst] : beatOriginValue() + offset();
-    state.beatTimes = times;
-    state.beatFirst = nearestIndex(times, keep);
+    // BPM で刻むときに1拍目の位置を決めていて（0 秒より後ろ）、そこが拍と拍のあいだなら、そこに拍が来るよう検出した拍をずらす
+    const aligned =
+      !detectedMode() && beatOriginValue() > 0 ? alignFirst(times, keep) : { times, first: nearestIndex(times, keep) };
+    state.beatTimes = aligned.times;
+    state.beatFirst = aligned.first;
     $('beatMode').checked = true;
-    $('bpm').value = averageBpm(times);
-    beatsChanged(`拍を ${times.length} 個見つけました（平均 ${averageBpm(times)} BPM）`);
+    $('bpm').value = averageBpm(state.beatTimes);
+    beatsChanged(
+      `拍を ${state.beatTimes.length} 個見つけました（平均 ${averageBpm(state.beatTimes)} BPM）。1拍目は ${Math.max(0, state.beatTimes[state.beatFirst] - offset()).toFixed(2)} 秒`,
+    );
   };
   // 検出した拍に合わせる ON / OFF（OFF にすると、今の BPM と1拍目の位置で刻む）
   $('beatMode').onchange = () => {
