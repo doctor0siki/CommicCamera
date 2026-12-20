@@ -310,15 +310,22 @@ test.describe('枠の回転', () => {
     await expect(page.locator('#rotationN')).toHaveValue('0');
   });
 
-  test('回転は ±30° まで、Shift で 5° 刻み', async ({ app: { page } }) => {
+  test('つまみをぐるっと回すと 180° を越えて回り、360° で止まる。Shift で 5° 刻み', async ({ app: { page } }) => {
     await openImage(page);
     await clickMap(page, 0.5, 0.5);
     const { cx, cy, hx, hy } = await handleOf(page);
     await page.mouse.move(hx, hy);
     await page.mouse.down();
     await page.mouse.move(cx - 150, cy, { steps: 5 });
+    await expect(page.locator('#rotationN')).toHaveValue('90');
+    // 左回りに 30° ずつ1周半まわす（90° → 540° のつもりでも 360° で止まる）
+    for (let d = 120; d <= 540; d += 30) {
+      const rad = (d * Math.PI) / 180;
+      await page.mouse.move(cx - 150 * Math.sin(rad), cy - 150 * Math.cos(rad));
+      if (d === 270) await expect(page.locator('#rotationN')).toHaveValue('270');
+    }
     await page.mouse.up();
-    await expect(page.locator('#rotationN')).toHaveValue('30');
+    await expect(page.locator('#rotationN')).toHaveValue('360');
     await page.locator('#undo').click();
     await page.mouse.move(hx, hy);
     await page.mouse.down();
@@ -389,6 +396,37 @@ test.describe('キーフレーム', () => {
     expect(r[0][3]).toBe('200%');
     expect(r[0][4]).toBe('-10°');
     await expect(page.locator('#pointTitle')).toHaveText('地点 1');
+  });
+
+  test('拡大率は 3000% まで上げられる（欄・つまみ・ホイール・一覧）', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    await expect(page.locator('#zoom')).toHaveAttribute('max', '3000');
+    await expect(page.locator('#zoomN')).toHaveAttribute('max', '3000');
+    await page.locator('#zoomN').fill('2990');
+    await page.locator('#zoomN').press('Enter');
+    expect((await rows(page))[0][3]).toBe('2990%');
+    // ホイールで上げても 3000% で止まる
+    const box = await page.locator('#map').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -100);
+    await expect(page.locator('#zoomN')).toHaveValue('3000');
+    await page.mouse.wheel(0, -100);
+    await expect(page.locator('#zoomN')).toHaveValue('3000');
+    // 欄に超える値を入れても 3000% に収める
+    await page.locator('#zoomN').fill('3500');
+    await page.locator('#zoomN').press('Enter');
+    expect((await rows(page))[0][3]).toBe('3000%');
+  });
+
+  test('回転のつまみと欄は ±360° まで', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    await expect(page.locator('#rotation')).toHaveAttribute('max', '360');
+    await expect(page.locator('#rotation')).toHaveAttribute('min', '-360');
+    await page.locator('#rotationN').fill('180');
+    await page.locator('#rotationN').press('Enter');
+    expect((await rows(page))[0][4]).toBe('180°');
   });
 
   test('全地点クリアで一覧が空になる', async ({ app: { page } }) => {
@@ -537,12 +575,14 @@ test.describe('キーフレーム一覧で直す', () => {
     expect((await rows(page))[1][2]).toBe('30% / 70%');
   });
 
-  test('回転を直す（±30° に収める）', async ({ app: { page } }) => {
+  test('回転を直す（±360° に収める）', async ({ app: { page } }) => {
     await setup(page);
     await editCell(page, 0, 4, [['地点 1 の回転（°）', '15']]);
     expect((await rows(page))[0][4]).toBe('15°');
-    await editCell(page, 0, 4, [['地点 1 の回転（°）', '99']]);
-    expect((await rows(page))[0][4]).toBe('30°');
+    await editCell(page, 0, 4, [['地点 1 の回転（°）', '-200']]);
+    expect((await rows(page))[0][4]).toBe('-200°');
+    await editCell(page, 0, 4, [['地点 1 の回転（°）', '999']]);
+    expect((await rows(page))[0][4]).toBe('360°');
   });
 
   test('停止・移動を直しても、他の地点の開始時刻は動かない', async ({ app: { page } }) => {
