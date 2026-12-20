@@ -1324,3 +1324,96 @@ test.describe('削除するときは確かめる', () => {
     expect(await rows(page)).toHaveLength(1);
   });
 });
+
+test.describe('波形の拡大と再生速度', () => {
+  const now = async (page) => +(await page.locator('#scrub').inputValue());
+  /** 波形の下の「×4 ｜ 0.00〜5.00 秒」を [倍率, 始まり, 終わり] にする */
+  const range = async (page) => {
+    const m = (await page.locator('#waveRange').textContent()).match(/×(\d+) ｜ ([\d.]+)〜([\d.]+) 秒/);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  };
+  /** 波形の横の割合 fx の所 */
+  const waveAt = async (page, fx) => {
+    const b = await page.locator('#wave').boundingBox();
+    return [b.x + b.width * fx, b.y + b.height / 2];
+  };
+
+  test('0.5倍で再生すると、時間の半分だけ進む', async ({ app: { page, errors } }) => {
+    await openAudio(page, 10);
+    await page.locator('#speed [data-speed="0.5"]').click();
+    await expect(page.locator('#speed [data-speed="0.5"]')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#play').click();
+    await page.waitForTimeout(1200);
+    await page.locator('#play').click();
+    const t = await now(page);
+    expect(t).toBeGreaterThan(0.35);
+    expect(t).toBeLessThan(0.9);
+    expect(errors).toEqual([]);
+  });
+
+  test('再生中に速度を変えても、その位置から続ける', async ({ app: { page } }) => {
+    await openAudio(page, 10);
+    await page.locator('#play').click();
+    await page.waitForTimeout(600);
+    await page.locator('#speed [data-speed="0.5"]').click();
+    await expect(page.locator('#play')).toHaveAttribute('aria-label', '一時停止');
+    const t = await now(page);
+    expect(t).toBeGreaterThan(0.3);
+    await page.locator('#play').click();
+  });
+
+  test('＋で拡大すると見える範囲が狭くなり、クリックした所の秒へ移る', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    expect(await range(page)).toEqual([1, 0, 20]);
+    await page.locator('#waveIn').click();
+    await page.locator('#waveIn').click();
+    expect(await range(page)).toEqual([4, 0, 5]);
+    const [x, y] = await waveAt(page, 0.5);
+    await page.mouse.click(x, y);
+    expect(Math.abs((await now(page)) - 2.5)).toBeLessThanOrEqual(0.05);
+  });
+
+  test('拡大は 32 倍まで、縮小は 1 倍まで', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    for (let i = 0; i < 7; i++) if (await page.locator('#waveIn').isEnabled()) await page.locator('#waveIn').click();
+    expect((await range(page))[0]).toBe(32);
+    await expect(page.locator('#waveIn')).toBeDisabled();
+    for (let i = 0; i < 7; i++) if (await page.locator('#waveOut').isEnabled()) await page.locator('#waveOut').click();
+    expect(await range(page)).toEqual([1, 0, 20]);
+    await expect(page.locator('#waveOut')).toBeDisabled();
+  });
+
+  test('拡大したまま再生すると、再生位置が見える範囲から出ない', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    for (let i = 0; i < 5; i++) await page.locator('#waveIn').click();
+    await page.locator('#play').click();
+    await page.waitForTimeout(1500);
+    await page.locator('#play').click();
+    const t = await now(page),
+      [, from, to] = await range(page);
+    expect(t).toBeGreaterThan(0.8);
+    expect(t).toBeGreaterThanOrEqual(from - 0.01);
+    expect(t).toBeLessThanOrEqual(to + 0.01);
+  });
+
+  test('⌘（Ctrl）＋ホイールで、マウスの下の時刻を動かさずに拡大する', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    const [x, y] = await waveAt(page, 0.5);
+    await page.mouse.move(x, y);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    expect(await range(page)).toEqual([2, 5, 15]);
+  });
+
+  test('拡大中は横スクロールで見える範囲を動かす', async ({ app: { page } }) => {
+    await openAudio(page, 20);
+    await page.locator('#waveIn').click();
+    await page.locator('#waveIn').click();
+    const [x, y] = await waveAt(page, 0.5);
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(300, 0);
+    const [, from] = await range(page);
+    expect(from).toBeGreaterThan(0);
+  });
+});

@@ -42,14 +42,15 @@ export function stopAudio() {
   }
 }
 
-/** 動画の時刻 t から BGM を destination へ流す */
-export function startAudio(t, destination) {
+/** 動画の時刻 t から BGM を destination へ流す（rate = 再生速度。書き出しはいつも 1） */
+export function startAudio(t, destination, rate = 1) {
   stopAudio();
   if (!audio.buffer) return;
   const off = offset() + t;
   if (off >= audio.buffer.duration) return;
   audio.source = audio.ac.createBufferSource();
   audio.source.buffer = audio.buffer;
+  audio.source.playbackRate.value = rate;
   audio.gain = audio.ac.createGain();
   audio.gain.gain.value = +$('volume').value / 100;
   audio.source.connect(audio.gain);

@@ -5,6 +5,7 @@ import { clamp } from '../core/util.js';
 import { quantize } from '../core/timing.js';
 import { detectBeats } from '../core/beattrack.js';
 import { alignFirst, nearestIndex, shiftFirst, shiftOrigin } from '../core/beats.js';
+import { ZOOMS, zoomStep, viewOf, keepAt } from '../core/view.js';
 import {
   total,
   at,
@@ -29,6 +30,20 @@ import { readAsDataURL } from './files.js';
 /** 音符のボタンの名前（拍の数 → 名前） */
 export const GRID_NAMES = { 0.5: '8分音符', 1: '4分音符', 2: '2分音符', 4: '全音符', 8: '2小節', 16: '4小節' };
 
+/** ⌘（Ctrl）＋ホイールで1段変えるまでにためる量 */
+const WHEEL_STEP = 50;
+
+/** 再生速度のボタンと、波形の拡大・縮小のボタンの状態 */
+function waveToolsRefresh() {
+  for (const b of $('speed').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(+b.dataset.speed === state.speed));
+    b.disabled = state.exporting;
+  }
+  const none = total() <= 0 || state.exporting;
+  $('waveIn').disabled = none || state.waveZoom >= ZOOMS.at(-1);
+  $('waveOut').disabled = none || state.waveZoom <= ZOOMS[0];
+}
+
 /** 検出した拍の平均の BPM（小数第1位まで） */
 function averageBpm(times) {
   return Math.round(((60 * (times.length - 1)) / (times.at(-1) - times[0])) * 10) / 10;
@@ -52,6 +67,7 @@ export function beatRefresh() {
   $('setDownbeat').disabled = busy;
   $('downbeatPrev').disabled = busy;
   $('downbeatNext').disabled = busy;
+  waveToolsRefresh();
   $('quantize').disabled = state.exporting;
   for (const b of $('grid').querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String(+b.dataset.beats === state.grid));
@@ -158,9 +174,59 @@ export function bindTimeline() {
   // 波形をクリックした位置の画面を表示する（再生はしない。再生中なら止める。再生は Space か再生ボタン）
   wave.onpointerdown = (e) => {
     if (state.exporting || total() <= 0) return;
-    const r = wave.getBoundingClientRect();
-    seekTo(clamp((e.clientX - r.left) / r.width, 0, 1) * total(), false);
+    const r = wave.getBoundingClientRect(),
+      { from, span } = viewOf(total(), state.waveZoom, state.waveStart);
+    seekTo(from + clamp((e.clientX - r.left) / r.width, 0, 1) * span, false);
   };
+
+  // 波形の拡大・縮小（−・＋は再生位置を真ん中に）
+  const zoomTo = (z, t, frac) => {
+    state.waveZoom = z;
+    state.waveStart = keepAt(t, frac, total(), z);
+    waveDraw();
+    waveToolsRefresh();
+  };
+  $('waveIn').onclick = () => zoomTo(zoomStep(state.waveZoom, 1), state.current, 0.5);
+  $('waveOut').onclick = () => zoomTo(zoomStep(state.waveZoom, -1), state.current, 0.5);
+  // ⌘（Ctrl）＋ホイール・ピンチ：マウスの下の時刻を動かさずに拡大・縮小。横スクロール（Shift＋ホイール）：範囲を動かす
+  let wheelSum = 0;
+  wave.addEventListener(
+    'wheel',
+    (e) => {
+      const d = total();
+      if (d <= 0) return;
+      const r = wave.getBoundingClientRect(),
+        frac = clamp((e.clientX - r.left) / r.width, 0, 1),
+        { from, span } = viewOf(d, state.waveZoom, state.waveStart);
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        // ピンチは細かい量が続けて来るので、ある程度たまったら1段変える
+        wheelSum += e.deltaY;
+        if (Math.abs(wheelSum) < WHEEL_STEP) return;
+        const z = zoomStep(state.waveZoom, wheelSum < 0 ? 1 : -1);
+        wheelSum = 0;
+        if (z !== state.waveZoom) zoomTo(z, from + frac * span, frac);
+        return;
+      }
+      const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0);
+      if (!dx || state.waveZoom <= 1) return;
+      e.preventDefault();
+      state.waveStart = viewOf(d, state.waveZoom, from + (dx / r.width) * span).from;
+      waveDraw();
+    },
+    { passive: false },
+  );
+
+  // 再生速度：再生中に変えたら、その位置から新しい速度で続ける
+  for (const b of $('speed').querySelectorAll('button'))
+    b.onclick = () => {
+      if (state.exporting) return;
+      const was = state.playing;
+      if (was) pause();
+      state.speed = +b.dataset.speed;
+      waveToolsRefresh();
+      if (was) play();
+    };
 
   // クオンタイズ：ON にしたら全地点をそろえる。OFF にしても、そろえた地点はそのまま
   $('quantize').onchange = () => {

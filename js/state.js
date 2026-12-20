@@ -33,6 +33,11 @@ export const state = {
   firstStart: 0,
   /** 再生位置（秒） */
   current: 0,
+  /** 再生速度（0.5・0.75・1。試聴だけで、書き出しはいつも 1。保存しない） */
+  speed: 1,
+  /** 波形の倍率（core/view.js の ZOOMS）と、見える範囲の始まり（秒）。保存しない */
+  waveZoom: 1,
+  waveStart: 0,
   playing: false,
   /** 再生のたびに増やし、古い再生の処理を止める */
   playToken: 0,
