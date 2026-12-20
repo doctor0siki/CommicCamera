@@ -114,6 +114,19 @@ describe('buildProject / parseProject', () => {
   });
 });
 
+describe('動画の向き', () => {
+  const base = { images: ['data:image/png;base64,AAA'], imageNames: ['a.png'], points: [], firstStart: 0 };
+  it('保存した向きをそのまま読み戻せる', () => {
+    const saved = buildProject({ ...base, settings: { ...settings, ratio: '9:16' } });
+    expect(saved.ratio).toBe('9:16');
+    expect(parseProject(JSON.parse(JSON.stringify(saved))).ratio).toBe('9:16');
+  });
+  it('向きの項目が無い古いファイル・知らない向きは横 16:9 として読む', () => {
+    expect(parseProject({ version: 3, images: base.images, points: [] }).ratio).toBe('16:9');
+    expect(parseProject({ version: 3, images: base.images, points: [], ratio: '1:1' }).ratio).toBe('16:9');
+  });
+});
+
 describe('拍の刻み方（1拍目の位置・検出した拍）', () => {
   const base = { images: ['data:image/png;base64,AAA'], imageNames: ['a.png'], points: [], firstStart: 0 };
   it('保存した1拍目の位置・検出した拍をそのまま読み戻せる', () => {
