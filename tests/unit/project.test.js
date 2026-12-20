@@ -22,15 +22,15 @@ describe('buildProject / parseProject', () => {
     const p = parseProject({
       version: 1,
       image: 'data:image/png;base64,AAA',
-      points: [{ x: 2, y: -1, z: 5000, r: 90, hold: -1, travel: 99999, ease: 'wobble', curve: 300 }],
+      points: [{ x: 2, y: -1, z: 5000, r: 900, hold: -1, travel: 99999, ease: 'wobble', curve: 300 }],
       bpm: 9999,
       beats: 3,
     });
     expect(p.points[0]).toEqual({
       x: 1,
       y: 0,
-      z: 1000,
-      r: 30,
+      z: 3000,
+      r: 360,
       hold: 0,
       travel: 3600,
       ease: 'smooth',
@@ -41,6 +41,21 @@ describe('buildProject / parseProject', () => {
     expect(p).toMatchObject({ bpm: 400, beats: 1, quantize: true, metroVolume: 80 });
   });
 
+  it('回転は ±360° まで読む', () => {
+    const p = parseProject({
+      version: 3,
+      images: ['data:image/png;base64,AAA'],
+      points: [
+        { ...point(), r: 360 },
+        { ...point(), r: -200 },
+      ],
+    });
+    expect(p.points.map((q) => q.r)).toEqual([360, -200]);
+  });
+  it('拡大率は 3000% まで読む', () => {
+    const p = parseProject({ version: 3, images: ['data:image/png;base64,AAA'], points: [point(0.5, 0.5, 3000)] });
+    expect(p.points[0].z).toBe(3000);
+  });
   it('クオンタイズの細かさは 8分音符（0.5拍）〜4小節（16拍）を受け付ける', () => {
     const base = { version: 2, image: 'data:image/png;base64,A', points: [] };
     for (const beats of [0.5, 1, 2, 4, 8, 16]) expect(parseProject({ ...base, beats }).beats).toBe(beats);
@@ -111,6 +126,19 @@ describe('buildProject / parseProject', () => {
       audio: { data: 'https://example.com/track.mp3', name: 'x' },
     });
     expect(p.audio).toBeNull();
+  });
+});
+
+describe('動画の向き', () => {
+  const base = { images: ['data:image/png;base64,AAA'], imageNames: ['a.png'], points: [], firstStart: 0 };
+  it('保存した向きをそのまま読み戻せる', () => {
+    const saved = buildProject({ ...base, settings: { ...settings, ratio: '9:16' } });
+    expect(saved.ratio).toBe('9:16');
+    expect(parseProject(JSON.parse(JSON.stringify(saved))).ratio).toBe('9:16');
+  });
+  it('向きの項目が無い古いファイル・知らない向きは横 16:9 として読む', () => {
+    expect(parseProject({ version: 3, images: base.images, points: [] }).ratio).toBe('16:9');
+    expect(parseProject({ version: 3, images: base.images, points: [], ratio: '1:1' }).ratio).toBe('16:9');
   });
 });
 

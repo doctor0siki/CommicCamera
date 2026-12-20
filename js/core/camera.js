@@ -1,10 +1,31 @@
 // カメラワークの計算（DOM に触れない純粋な関数）
 import { clamp } from './util.js';
 
-/** 出力（プレビュー・書き出し）の基準の大きさ */
+/** 出力（プレビュー・書き出し）の基準の大きさ（横 16:9） */
 export const W = 1280;
 export const H = 720;
 export const A = W / H;
+
+/** 動画の向きごとの基準の大きさ。横 16:9 と、ショート用の縦 9:16 */
+export const RATIOS = {
+  '16:9': { w: W, h: H },
+  '9:16': { w: H, h: W },
+};
+
+/** 向き（'16:9'・'9:16'）の基準の大きさ。知らない向きは横 16:9 */
+export const frameOf = (ratio) => ({ ...(RATIOS[ratio] || RATIOS['16:9']) });
+
+/** 書き出す動画の大きさ。res は解像度の選択肢の値（横 16:9 のときの幅）。縦 9:16 では同じ倍率で縦長にする */
+export function outputSize(ratio, res) {
+  const f = frameOf(ratio),
+    k = res / W;
+  return { w: f.w * k, h: f.h * k };
+}
+
+/** 拡大率の上限（%）。下限は 100%（1枚目の画像全体） */
+export const MAX_ZOOM = 3000;
+/** 回転の上限（°）。-MAX_ROTATE〜MAX_ROTATE。0° と 360° の地点のあいだでは1回転する */
+export const MAX_ROTATE = 360;
 
 /** 緩急の種類と表示名 */
 export const easeNames = {
@@ -18,7 +39,7 @@ export const easeNames = {
 
 /**
  * 地点（キーフレーム）を作る
- * x, y: 画像内の位置（0〜1）／z: 拡大率（100〜1000%）／r: 回転（-30〜30°）
+ * x, y: 画像内の位置（0〜1）／z: 拡大率（100〜MAX_ZOOM%）／r: 回転（-MAX_ROTATE〜MAX_ROTATE°）
  * hold: 停止時間（秒）／travel: 次の地点までの移動時間（秒）
  */
 export const point = (x = 0.5, y = 0.5, z = 100) => ({
@@ -72,10 +93,11 @@ export function transition(p, q, t, aspect = A) {
 
 /**
  * 画像（iw × ih）を地点 p で映すときの中心・倍率・回転。
- * 拡大率 100% は bw × bh（既定は画像全体。画像をつないだときは1枚目）がちょうど映る大きさ
+ * 拡大率 100% は bw × bh（既定は画像全体。画像をつないだときは1枚目）がちょうど映る大きさ。
+ * frame は出力の基準の大きさ（動画の向き。既定は横 16:9）
  */
-export function camera(p, iw, ih, bw = iw, bh = ih) {
-  const scale = (Math.min(W / bw, H / bh) * p.z) / 100;
+export function camera(p, iw, ih, bw = iw, bh = ih, frame = RATIOS['16:9']) {
+  const scale = (Math.min(frame.w / bw, frame.h / bh) * p.z) / 100;
   const rad = (p.r * Math.PI) / 180;
   // 中心は置いた位置のまま（画像の中 0〜1 にだけ収める）。枠は画像の外へはみ出してよく、はみ出した所は黒く映る
   return { x: clamp(p.x, 0, 1), y: clamp(p.y, 0, 1), scale, rad };

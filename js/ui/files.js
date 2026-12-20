@@ -202,6 +202,7 @@ function saveProject() {
       quantize: $('quantize').checked,
       metro: $('metro').checked,
       metroVolume: +$('metroVolume').value,
+      ratio: state.ratio,
     },
     audio: audio.data
       ? {
@@ -226,6 +227,7 @@ async function loadProject(file) {
     $('bpm').value = p.bpm;
     $('beatOrigin').value = p.beatOrigin;
     state.grid = p.beats;
+    state.ratio = p.ratio;
     $('quantize').checked = p.quantize;
     $('metro').checked = p.metro;
     $('metroVolume').value = p.metroVolume;

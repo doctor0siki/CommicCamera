@@ -397,7 +397,18 @@ select:disabled {
   display: none;
 }
 
-/* プレビューの全画面：映像を画面いっぱいに（16:9 のまま）、操作は下に */
+/* 縦 9:16：映像の場所は横 16:9 と同じ大きさのまま、真ん中に縦長の映像を出す（左右は黒） */
+.preview-panel[data-ratio='9:16'] .stage-video {
+  aspect-ratio: 16 / 9;
+}
+.preview-panel[data-ratio='9:16'] .stage-video canvas {
+  width: auto;
+  height: 100%;
+  margin: 0 auto;
+  aspect-ratio: 9 / 16;
+}
+
+/* プレビューの全画面：映像を画面いっぱいに（縦横比はそのまま）、操作は下に */
 .preview-panel:fullscreen {
   display: flex;
   flex-direction: column;
@@ -419,6 +430,14 @@ select:disabled {
   width: auto;
   height: auto;
   max-width: 100%;
+  max-height: 100%;
+}
+.preview-panel:fullscreen[data-ratio='9:16'] .stage-video {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+.preview-panel:fullscreen[data-ratio='9:16'] .stage-video canvas {
+  height: 100%;
   max-height: 100%;
 }
 .preview-panel:fullscreen .transport {
@@ -1096,7 +1115,8 @@ button.danger-btn:hover {
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
-.speed button[aria-pressed='true'] {
+.speed button[aria-pressed='true'],
+.ratio button[aria-pressed='true'] {
   background: var(--surface);
   color: var(--accent);
   box-shadow: var(--shadow-sm);

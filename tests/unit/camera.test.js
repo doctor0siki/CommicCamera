@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { point, easing, transition, camera, startTime, cameraTotal, cameraAt, W, H } from '../../js/core/camera.js';
+import {
+  point,
+  easing,
+  transition,
+  camera,
+  startTime,
+  cameraTotal,
+  cameraAt,
+  frameOf,
+  outputSize,
+  W,
+  H,
+} from '../../js/core/camera.js';
 
 describe('easing', () => {
   it.each(['smooth', 'linear', 'in', 'out', 'snap'])('%s は 0 で 0、1 で 1', (e) => {
@@ -63,6 +75,28 @@ describe('camera', () => {
   it('中心は画像の中（0〜1）に収める', () => {
     const c = camera(point(-0.5, 1.5, 200), W, H);
     expect(c).toMatchObject({ x: 0, y: 1 });
+  });
+});
+
+describe('動画の向き', () => {
+  it('横 16:9 は 1280×720、縦 9:16 は 720×1280 を基準にする', () => {
+    expect(frameOf('16:9')).toEqual({ w: 1280, h: 720 });
+    expect(frameOf('9:16')).toEqual({ w: 720, h: 1280 });
+  });
+  it('知らない向きは横 16:9 にする', () => expect(frameOf('4:3')).toEqual({ w: 1280, h: 720 }));
+  it('縦 9:16 でも拡大率 100% は1枚目の画像全体がちょうど枠に収まる大きさ', () => {
+    // 横長の画像 320×180 は、幅 720 に合わせる（720 / 320 = 2.25 倍）
+    expect(camera(point(0.5, 0.5, 100), 320, 180, 320, 180, frameOf('9:16')).scale).toBeCloseTo(2.25);
+    // 縦長の画像 320×1280 は、高さ 1280 に合わせる（1 倍）。拡大率 200% なら 2 倍
+    expect(camera(point(0.5, 0.5, 200), 320, 1280, 320, 1280, frameOf('9:16')).scale).toBeCloseTo(2);
+  });
+  it('書き出す大きさは、解像度の値（横の幅）と同じ倍率で縦長にする', () => {
+    expect(outputSize('16:9', 1920)).toEqual({ w: 1920, h: 1080 });
+    expect(outputSize('9:16', 1920)).toEqual({ w: 1080, h: 1920 });
+    expect(outputSize('9:16', 3840)).toEqual({ w: 2160, h: 3840 });
+  });
+  it('向きを指定しないときは横 16:9', () => {
+    expect(camera(point(0.5, 0.5, 100), 320, 180).scale).toBeCloseTo(4);
   });
 });
 
