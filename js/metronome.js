@@ -2,7 +2,8 @@
 import { $ } from './dom.js';
 import { state, audio } from './state.js';
 import { audioContext } from './audio.js';
-import { total, bpmValue } from './app.js';
+import { beats } from './app.js';
+import { onEvery } from './core/beats.js';
 import { clickShape, shaperCurve } from './core/click.js';
 
 let timer = 0,
@@ -11,6 +12,8 @@ let timer = 0,
   base = 0,
   epoch = 0,
   usesAudioClock = false,
+  /** 鳴らす拍の一覧（鳴らし始め・鳴らし直しのたびに作る）と、次に鳴らす拍の番号 */
+  list = [],
   next = null;
 
 export function metroStop() {
@@ -74,17 +77,18 @@ function click(when, accent) {
   n.stop(when + s.decay + 0.01);
 }
 
-/** 0.12 秒先までのクリック音を予約する（25ms ごとに呼ぶ）。拍は曲の頭（0秒）から刻む */
+/** 0.12 秒先までのクリック音を予約する（25ms ごとに呼ぶ）。拍の線と同じ拍で鳴らし、1拍目から数えて4拍ごとに高い音 */
 function schedule() {
   if (!state.playing || state.exporting || !$('metro').checked || !audio.ac || audio.ac.state !== 'running') return;
-  const t0 = now(),
-    beat = 60 / bpmValue(),
-    end = total();
-  if (next === null) next = Math.ceil((t0 - 0.008) / beat);
-  while (next * beat < t0 - 0.025) next++;
-  while (next * beat <= t0 + 0.12 && next * beat < end) {
-    const t = next * beat;
-    if (t >= 0 && +$('metroVolume').value > 0) click(audio.ac.currentTime + Math.max(0.002, t - t0), next % 4 === 0);
+  const t0 = now();
+  if (next === null) {
+    next = list.findIndex((b) => b.t >= t0 - 0.008);
+    if (next < 0) next = list.length;
+  }
+  while (next < list.length && list[next].t < t0 - 0.025) next++;
+  while (next < list.length && list[next].t <= t0 + 0.12) {
+    const b = list[next];
+    if (+$('metroVolume').value > 0) click(audio.ac.currentTime + Math.max(0.002, b.t - t0), onEvery(b.n, 4));
     next++;
   }
 }
@@ -95,6 +99,7 @@ export function metroStart(startAt, clockEpoch, useAudioClock) {
   base = startAt;
   epoch = clockEpoch;
   usesAudioClock = useAudioClock;
+  list = beats();
   if ($('metro').checked) {
     schedule();
     timer = setInterval(schedule, 25);
@@ -104,6 +109,7 @@ export function metroStart(startAt, clockEpoch, useAudioClock) {
 /** 設定が変わったとき、鳴らし直す */
 export function metroReset() {
   metroStop();
+  list = beats();
   if (!state.playing || state.exporting || !$('metro').checked) return;
   audioContext()
     .resume()

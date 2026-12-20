@@ -103,37 +103,69 @@ export function moveShot(points, from, to) {
 }
 
 /**
- * 全地点の開始時刻を、曲の頭（0秒）から beat 秒ごとの格子のいちばん近い拍にそろえる。
+ * 格子。数なら 0 秒からその秒ごと、配列なら時刻の一覧（小さい順。検出した拍や1拍目の位置から作ったもの）。
+ * 格子の点に番号 k（0, 1, 2 …）を振り、time(k)・near(t)・up(x) で行き来する。一覧の後ろは最後の間隔で延ばす
+ */
+function gridOf(g) {
+  if (!Array.isArray(g))
+    return {
+      time: (k) => k * g,
+      near: (t) => Math.max(0, Math.round(t / g)),
+      up: (x) => Math.ceil(x / g - EPS),
+    };
+  const last = g.length - 1,
+    step = last > 0 ? g[last] - g[last - 1] : 0.5,
+    time = (k) => (k <= last ? g[Math.max(0, k)] : g[last] + (k - last) * step);
+  return {
+    time,
+    near: (t) => {
+      if (t >= g[last]) return last + Math.max(0, Math.round((t - g[last]) / step));
+      let lo = 0,
+        hi = last;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (g[mid] <= t) lo = mid;
+        else hi = mid;
+      }
+      return t - g[lo] <= g[hi] - t ? lo : hi;
+    },
+    up: (x) => {
+      if (x > g[last] + EPS) return last + Math.ceil((x - g[last]) / step - EPS);
+      const k = g.findIndex((v) => v >= x - EPS);
+      return k < 0 ? 0 : k;
+    },
+  };
+}
+const hasGrid = (g) => (Array.isArray(g) ? g.length > 0 : g > 0);
+
+/**
+ * 全地点の開始時刻を、格子 beat（秒の間隔か、時刻の一覧）のいちばん近い所にそろえる。
  * 前の地点と同じ拍、または前の地点の停止時間に食い込むときは、順番を保って入る拍まで後ろへ送る。
  * 停止時間は変えない。新しい1番の開始時刻を返す
  */
 export function quantize(points, firstStart, beat) {
   if (!points.length) return firstStart;
-  const s = starts(points, firstStart);
-  const ks = []; // 拍の番号（整数）
+  const g = gridOf(beat),
+    s = starts(points, firstStart);
+  const ks = []; // 格子の番号（整数）
   points.forEach((p, i) => {
-    let k = Math.max(0, Math.round(s[i] / beat));
-    if (i > 0) {
-      const earliest = Math.ceil((ks[i - 1] * beat + points[i - 1].hold) / beat - EPS);
-      k = Math.max(k, ks[i - 1] + 1, earliest);
-    }
+    let k = g.near(s[i]);
+    if (i > 0) k = Math.max(k, ks[i - 1] + 1, g.up(g.time(ks[i - 1]) + points[i - 1].hold));
     ks.push(k);
   });
-  return applyStarts(
-    points,
-    ks.map((k) => k * beat),
-  );
+  return applyStarts(points, ks.map(g.time));
 }
 
 /**
  * 再生位置 t に地点 p を入れる。他の地点の開始時刻は動かさない。
  * - t に地点が既にあれば、その地点の後ろへ：最後なら停止＋移動のあと、途中なら次の地点との移動区間の真ん中
- * - grid（秒）を渡すと、いちばん近い格子に吸い付ける
+ * - grid（秒の間隔か、時刻の一覧）を渡すと、いちばん近い格子に吸い付ける
  * - 前の地点の停止中に入るときは前の停止時間を縮め、次の地点までに収まらないときは p の停止時間を縮める
  * @returns {{ok: boolean, index: number, firstStart: number}}
  */
 export function insertAt(points, firstStart, t, p, grid = 0) {
-  const snap = (x) => (grid ? Math.max(0, Math.round(x / grid)) * grid : Math.max(0, x));
+  const g = hasGrid(grid) ? gridOf(grid) : null,
+    snap = (x) => (g ? g.time(g.near(x)) : Math.max(0, x));
   if (!points.length) {
     points.push(p);
     return { ok: true, index: 0, firstStart: snap(t) };
@@ -147,8 +179,9 @@ export function insertAt(points, firstStart, t, p, grid = 0) {
     const q = points[i];
     if (i === n - 1) {
       target = s[i] + q.hold + q.travel;
-      if (grid) target = Math.max(Math.round(target / grid), Math.ceil((s[i] + q.hold) / grid - EPS)) * grid;
-      if (target <= s[i] + EPS) target = s[i] + (grid || 0.5);
+      if (g) target = g.time(Math.max(g.near(target), g.up(s[i] + q.hold)));
+      if (target <= s[i] + EPS)
+        target = !g ? s[i] + 0.5 : Array.isArray(grid) ? g.time(g.up(s[i] + 1e-6)) : s[i] + grid;
     } else {
       target = snap(s[i] + q.hold + q.travel / 2);
       if (target <= s[i] + EPS || target >= s[i + 1] - EPS) return { ok: false, index: -1, firstStart };
