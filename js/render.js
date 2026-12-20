@@ -218,11 +218,34 @@ export function mapDraw(p = state.points[state.selected]) {
       : `画像 ${n} 枚（全体 ${Math.round(sh.width)} × ${Math.round(sh.height)} px）｜ ${points.length} 地点`;
 }
 
+/** 波形の描く座標の高さ。画面の高さが変わっても、この高さで描いて拡大・縮小する */
+const WAVE_H = 120;
+
+/**
+ * 波形の canvas の画素を、画面に出ている大きさ（×画面の倍率）に合わせる。
+ * 縦横を同じ倍率にするので、文字や線が横に伸びない。描く座標の幅を返す（高さは WAVE_H）
+ */
+function fitWave() {
+  const cw = wave.clientWidth,
+    ch = wave.clientHeight;
+  if (!cw || !ch) return wave.width / (wave.height / WAVE_H); // 隠れているときは今の大きさのまま
+  const dpr = window.devicePixelRatio || 1,
+    pw = Math.round(cw * dpr),
+    ph = Math.round(ch * dpr);
+  if (wave.width !== pw || wave.height !== ph) {
+    wave.width = pw;
+    wave.height = ph;
+  }
+  const k = ph / WAVE_H;
+  wc.setTransform(k, 0, 0, k, 0, 0);
+  return pw / k;
+}
+
 /** 波形タイムライン：波形・拍線・目盛り・地点の開始時刻・再生位置を描く */
 export function waveDraw() {
   const { points, current, selected } = state;
-  const w = wave.width,
-    h = wave.height,
+  const w = fitWave(),
+    h = WAVE_H,
     d = total();
   const c = theme();
   wc.fillStyle = c.wave;
