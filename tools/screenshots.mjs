@@ -274,6 +274,29 @@ try {
   await page.locator('section:has(#timelineTitle)').screenshot({ path: `${OUT}/timeline.png` });
   await page.locator('#previewPanel').screenshot({ path: `${OUT}/preview.png` });
 
+  // 縦 9:16（ショート用）にした画面。撮ったら横 16:9 に戻す（書き出しの画面は横で写す）
+  const hideStatus = () =>
+    page.waitForFunction(() => !document.querySelector('#status').classList.contains('show'), null, {
+      timeout: 15_000,
+    });
+  // 見本は横長の見開きなので、縦の枠が絵に収まるよう、撮るあいだだけ選んでいる地点の拡大率を上げる
+  const zoomBefore = await page.locator('#zoomN').inputValue();
+  const setZoom = async (v) => {
+    await page.locator('#zoomN').fill(v);
+    await page.locator('#zoomN').press('Enter');
+  };
+  await page.locator('#ratio [data-ratio="9:16"]').click();
+  await setZoom('500');
+  await page.mouse.move(0, 0);
+  await hideStatus();
+  await sleep(300);
+  await page.screenshot({ path: `${OUT}/vertical.png` });
+  await setZoom(zoomBefore);
+  await page.locator('#ratio [data-ratio="16:9"]').click();
+  await page.mouse.move(0, 0);
+  await hideStatus();
+  await sleep(300);
+
   // 4. 書き出しの画面
   await page.locator('#openExport').click();
   await page.locator('#exportDialog').waitFor();
