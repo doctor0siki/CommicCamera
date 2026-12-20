@@ -4,6 +4,8 @@
 
 インストールはいりません。HTML ファイルを1つ Chrome で開くだけで動きます。画像と音源はブラウザの中だけで扱い、外へ送りません。
 
+**▶ [デモを開く](https://doctor0siki.github.io/CommicCamera/)**（そのまま遊べます。手元の漫画の画像と BGM を開いてください。ファイルはどこにも送られません）
+
 ![Comic Camera の画面](docs/images/overview.png)
 
 ## こんなふうに使えます
