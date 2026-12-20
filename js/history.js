@@ -1,7 +1,7 @@
 // Undo / Redo（編集のスナップショットを最大100件積む）
 import { $, setStatus } from './dom.js';
 import { state } from './state.js';
-import { bpmValue, sync, seekTo, pause } from './app.js';
+import { bpmValue, beatOriginValue, sync, seekTo, pause } from './app.js';
 
 const LIMIT = 100;
 const undoStack = [],
@@ -21,10 +21,16 @@ function snapshot() {
     bpm: bpmValue(),
     grid: state.grid,
     quantize: $('quantize').checked,
+    beatOrigin: beatOriginValue(),
+    beatMode: $('beatMode').checked,
+    // 検出した拍の一覧は検出のたびに作り直す（書き換えない）ので、同じ一覧を指したまま持つ
+    beatTimes: state.beatTimes,
+    beatFirst: state.beatFirst,
   };
 }
-const signature = (s) => JSON.stringify([s.points, s.firstStart, s.bpm, s.grid, s.quantize]);
-const same = (a, b) => a && b && a.images === b.images && signature(a) === signature(b);
+const signature = (s) =>
+  JSON.stringify([s.points, s.firstStart, s.bpm, s.grid, s.quantize, s.beatOrigin, s.beatMode, s.beatFirst]);
+const same = (a, b) => a && b && a.images === b.images && a.beatTimes === b.beatTimes && signature(a) === signature(b);
 
 export function historyButtons() {
   const busy = state.exporting || state.imageReplacing || loading;
@@ -92,6 +98,10 @@ export function historyStep(redo = false) {
     $('bpm').value = target.bpm;
     state.grid = target.grid;
     $('quantize').checked = target.quantize;
+    $('beatOrigin').value = target.beatOrigin;
+    state.beatTimes = target.beatTimes;
+    state.beatFirst = target.beatFirst;
+    $('beatMode').checked = target.beatMode;
     sync();
     seekTo(t, false);
     last = snapshot();

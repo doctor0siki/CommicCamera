@@ -2,7 +2,8 @@
 import { $ } from './dom.js';
 import { state, audio } from './state.js';
 import { W, H } from './core/camera.js';
-import { ready, sheet, cameraOf, transitionOf, startTimeOf, total, bpmValue } from './app.js';
+import { ready, sheet, cameraOf, transitionOf, startTimeOf, total, beats } from './app.js';
+import { onEvery } from './core/beats.js';
 import { offset } from './audio.js';
 
 export const map = $('map');
@@ -274,13 +275,14 @@ export function waveDraw() {
     }
   wc.stroke();
 
-  // 拍線（青）。曲の頭（0秒）から刻む。混み合うときは間引く
-  const beat = 60 / bpmValue(),
-    stride = Math.max(1, Math.ceil((4 * d) / w / beat));
-  for (let j = 0; j * beat <= d; j += stride) {
-    const x = ((j * beat) / d) * w;
-    wc.fillStyle = alpha(c.beat, j % 4 === 0 ? 0.55 : 0.22);
-    wc.fillRect(x, 15, j % 4 === 0 ? 2 : 1, 88);
+  // 拍線（青）。1拍目から数えて4拍ごとに濃く。混み合うときは間引く
+  const list = beats(d),
+    stride = Math.max(1, Math.ceil((4 * list.length) / w));
+  for (const b of list) {
+    if (!onEvery(b.n, stride)) continue;
+    const accent = onEvery(b.n, 4);
+    wc.fillStyle = alpha(c.beat, accent ? 0.55 : 0.22);
+    wc.fillRect((b.t / d) * w, 15, accent ? 2 : 1, 88);
   }
 
   // 秒の目盛り

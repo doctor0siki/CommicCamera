@@ -6,6 +6,7 @@ import { buildPeaks } from './core/peaks.js';
 import { formats, formatLabel } from './core/formats.js';
 import { pause, clock, total, cameraLength } from './app.js';
 import { waveDraw } from './render.js';
+import { beatRefresh } from './ui/timeline.js';
 
 export function audioContext() {
   if (!audio.ac) audio.ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -67,13 +68,22 @@ export function audioRefresh() {
     ? `BGM ${b.duration.toFixed(2)} 秒 ｜ カメラ経路 ${cameraLength().toFixed(2)} 秒 ｜ 動画 ${total().toFixed(2)} 秒`
     : 'BGMを読み込むと波形が表示されます。';
   $('format').textContent = formatLabel(formats(!!b && $('includeAudio').checked));
+  beatRefresh();
   clock(state.current);
   waveDraw();
+}
+
+/** 検出した拍を消して、BPM で刻むに戻す（BGM を外す・別の BGM を開くとき） */
+function forgetBeats() {
+  state.beatTimes = [];
+  state.beatFirst = 0;
+  $('beatMode').checked = false;
 }
 
 export function clearAudio() {
   audio.loadToken++;
   pause();
+  forgetBeats();
   audio.buffer = null;
   audio.data = '';
   audio.name = '';
@@ -89,6 +99,7 @@ export async function loadAudio(data, name) {
   const bytes = await (await fetch(data)).arrayBuffer(),
     b = await audioContext().decodeAudioData(bytes);
   if (token !== audio.loadToken) return;
+  forgetBeats();
   audio.buffer = b;
   audio.data = data;
   audio.name = name || 'BGM';

@@ -20,6 +20,8 @@ js/
     camera.js         地点・緩急・補間・カメラ・時刻
     sheet.js          画像を右へつないだ絵の大きさ・地点の付け替え
     click.js          クリック音の音色と大きさ（音量 0〜100%）
+    beats.js          拍の並び（BPM と1拍目・検出した拍）とクオンタイズの格子
+    beattrack.js      音から拍の時刻を見つける（立ち上がりの強さ → テンポ → 動的計画法）
     project.js        プロジェクトファイルの作成と読み込み
     formats.js        書き出し形式
     peaks.js          波形の最大値
@@ -27,7 +29,7 @@ js/
   ui/                 パネルごとの操作
     map.js            地図（クリック・ドラッグ・ホイール）
     keyframes.js      キーフレーム一覧と地点設定
-    timeline.js       再生操作・BGM・波形・BPM・クリック音
+    timeline.js       再生操作・BGM・波形・拍（自動検出・BPM・1拍目）・クリック音
     files.js          画像の開く・つなぐ・差し替え、プロジェクトの保存と読込
     export.js         動画の書き出し（ダイアログ）
     shortcuts.js      キーボード操作

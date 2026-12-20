@@ -5,7 +5,7 @@ import { state } from '../state.js';
 import { clamp } from '../core/util.js';
 import { point } from '../core/camera.js';
 import { insertAt } from '../core/timing.js';
-import { ready, cameraOf, sync, pause, select, update, beatInterval, seekTo, startTimeOf } from '../app.js';
+import { ready, cameraOf, sync, pause, select, update, gridList, seekTo, startTimeOf } from '../app.js';
 import { map, mapRect, mapScale, mapDraw, rotateHandle } from '../render.js';
 import { historyBegin, historyEnd, historyGroupKey } from '../history.js';
 
@@ -121,7 +121,7 @@ export function bindMap() {
           state.firstStart,
           state.current,
           point(q.x, q.y, z),
-          $('quantize').checked ? beatInterval() : 0,
+          $('quantize').checked ? gridList() : 0,
         );
       if (!r.ok) {
         setStatus('この時刻には地点を入れられません（前後の地点と重なります）。再生位置をずらしてください');
