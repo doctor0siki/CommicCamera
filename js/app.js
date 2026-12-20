@@ -226,14 +226,16 @@ export async function play() {
       await audioContext().resume();
       if (token !== state.playToken || !state.playing) return;
     }
+    // 再生速度 rate：時計が 1 秒進むと、動画は rate 秒進む
     const base = state.current,
+      rate = state.speed,
       now = () => (useAudioClock ? audio.ac.currentTime : performance.now() / 1000),
       start = now();
-    if (audio.buffer) startAudio(base, audio.ac.destination);
-    metroStart(base, start, useAudioClock);
+    if (audio.buffer) startAudio(base, audio.ac.destination, rate);
+    metroStart(base, start, useAudioClock, rate);
     const tick = () => {
       if (!state.playing || token !== state.playToken) return;
-      const t = Math.min(total(), base + now() - start);
+      const t = Math.min(total(), base + (now() - start) * rate);
       clock(t);
       const p = at(t);
       drawFrame(preview, p);

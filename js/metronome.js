@@ -12,6 +12,8 @@ let timer = 0,
   base = 0,
   epoch = 0,
   usesAudioClock = false,
+  /** 再生速度（時計が 1 秒進むと、動画は rate 秒進む） */
+  rate = 1,
   /** 鳴らす拍の一覧（鳴らし始め・鳴らし直しのたびに作る）と、次に鳴らす拍の番号 */
   list = [],
   next = null;
@@ -33,7 +35,7 @@ export function metroStop() {
 
 /** 今の動画の時刻（秒） */
 function now() {
-  return base + (usesAudioClock ? audio.ac.currentTime : performance.now() / 1000) - epoch;
+  return base + ((usesAudioClock ? audio.ac.currentTime : performance.now() / 1000) - epoch) * rate;
 }
 
 /** クリック音の出口：大きくしても割れないよう、上限で抑える */
@@ -88,17 +90,18 @@ function schedule() {
   while (next < list.length && list[next].t < t0 - 0.025) next++;
   while (next < list.length && list[next].t <= t0 + 0.12) {
     const b = list[next];
-    if (+$('metroVolume').value > 0) click(audio.ac.currentTime + Math.max(0.002, b.t - t0), onEvery(b.n, 4));
+    if (+$('metroVolume').value > 0) click(audio.ac.currentTime + Math.max(0.002, (b.t - t0) / rate), onEvery(b.n, 4));
     next++;
   }
 }
 
-/** 再生位置 startAt・時計の起点 clockEpoch からクリック音を鳴らし始める */
-export function metroStart(startAt, clockEpoch, useAudioClock) {
+/** 再生位置 startAt・時計の起点 clockEpoch・再生速度 speed からクリック音を鳴らし始める */
+export function metroStart(startAt, clockEpoch, useAudioClock, speed = 1) {
   metroStop();
   base = startAt;
   epoch = clockEpoch;
   usesAudioClock = useAudioClock;
+  rate = speed;
   list = beats();
   if ($('metro').checked) {
     schedule();

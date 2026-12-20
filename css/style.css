@@ -1089,3 +1089,36 @@ button.danger-btn {
 button.danger-btn:hover {
   filter: brightness(1.08);
 }
+
+/* 再生速度 */
+.speed button {
+  min-height: 28px;
+  padding: 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.speed button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 波形の下：凡例と拡大・縮小 */
+.wave-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.wave-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.wave-zoom .icon-btn {
+  font-size: 16px;
+  line-height: 1;
+}
+#waveRange {
+  font-variant-numeric: tabular-nums;
+}
