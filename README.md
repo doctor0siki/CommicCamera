@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.png" alt="Comic Camera" width="240" /></p>
+
 # Comic Camera
 
 漫画やアメコミ風の静止画に、**音楽に合わせたカメラワーク**（パン・ズーム・回転）を付けて、ミュージックビデオのような**動画**に書き出すブラウザのツールです。

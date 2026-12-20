@@ -169,7 +169,7 @@
 
 - `index.html` に CSP（Content-Security-Policy）を入れ、外部の読み込み・送信を止めている（`default-src 'none'`、`'unsafe-inline'` は使わない）
 - 開発版は同じオリジン（`'self'`）の JS・CSS だけ、1ファイル版は埋め込んだ JS・CSS のハッシュだけを許す（`tools/build.mjs` が書き換える）
-- 画像・音声は `data:` と `blob:`。通信（`connect-src`）も `data:` と `blob:` だけで、自分のサーバーにも通信しない。プロジェクトファイルの BGM は `data:` のときだけ読む
+- 画像・音声は `data:` と `blob:`（タブのアイコンも1ファイル版では `data:` で埋め込む）。通信（`connect-src`）も `data:` と `blob:` だけで、自分のサーバーにも通信しない。プロジェクトファイルの BGM は `data:` のときだけ読む
 
 ## 9. 対応していないこと
 

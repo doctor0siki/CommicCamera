@@ -35,6 +35,23 @@ test.describe('起動', () => {
     expect(errors).toEqual([]);
   });
 
+  test('タブのアイコンにロゴが出る', async ({ app: { page } }) => {
+    const href = await page.locator('link[rel="icon"]').getAttribute('href');
+    expect(href).toBeTruthy();
+    // ページの CSP のもとで実際に読み込めること
+    const width = await page.evaluate(
+      (src) =>
+        new Promise((done) => {
+          const img = new Image();
+          img.onload = () => done(img.naturalWidth);
+          img.onerror = () => done(0);
+          img.src = src;
+        }),
+      href,
+    );
+    expect(width).toBeGreaterThan(0);
+  });
+
   test('作品固有の名前が画面に残っていない', async ({ app: { page } }) => {
     await expect(page.locator('body')).not.toContainText(/tenno/i);
   });
