@@ -80,6 +80,15 @@ npm run dev                       # http://127.0.0.1:3000/
 
 テストに使う画像と音声は、テストの中でその場で作ります。README と説明書の写真（`docs/images/`）も、`npm run screenshots` が描いた見本の漫画とクリック音で撮っています。
 
+## 作品を見せてください
+
+Comic Camera で動画を作ったら、もしよければ教えてください。作者の励みになります。
+
+- 気が向いたら、[作品の広場（Show and tell）](https://github.com/doctor0siki/CommicCamera/discussions/categories/show-and-tell)に、動画の URL や感想をひとこと書いてもらえるとうれしいです
+- SNS に載せるときに `#ComicCamera` を付けてもらえたら、見に行きます
+
+公開するときは、使った漫画・イラスト・曲の作者の決まり（二次創作や動画への利用が許されているか）を確かめてください。
+
 ## ライセンス
 
 [MIT License](LICENSE)
