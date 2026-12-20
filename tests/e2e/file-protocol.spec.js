@@ -16,3 +16,17 @@ test('1ファイル版は file:// で開いても編集できる', async ({ page
   expect(await rows(page)).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+test('1ファイル版はロゴのアイコンを中に埋め込んでいる（別のファイルを読まない）', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'dist', '1ファイル版（npm run build）のときだけ確かめる');
+  await page.goto(pathToFileURL(resolve('dist/ComicCamera.html')).href);
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /^data:image\/png;base64,/);
+});
+
+test('1ファイル版は左上のロゴも中に埋め込んでいる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'dist', '1ファイル版（npm run build）のときだけ確かめる');
+  await page.goto(pathToFileURL(resolve('dist/ComicCamera.html')).href);
+  const logo = page.locator('header .brand img');
+  await expect(logo).toHaveAttribute('src', /^data:image\/png;base64,/);
+  expect(await logo.evaluate((img) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+});

@@ -26,6 +26,14 @@ const style = `\n${css}`,
   script = `\n${js.replace(/<\/script/gi, '<\\/script')}`;
 replaceOnce(/<link rel="stylesheet" href="css\/style\.css"\s*\/?>/, `<style>${style}</style>`);
 replaceOnce(/<script type="module" src="js\/main\.js"><\/script>/, `<script>${script}</script>`);
+// タブのアイコンと左上のロゴも data: で埋め込む（file:// では別のファイルを読めないため）
+for (const [attr, file] of [
+  ['href', 'images/icon.png'],
+  ['src', 'images/logo.png'],
+]) {
+  const data = readFileSync(file).toString('base64');
+  replaceOnce(new RegExp(`${attr}="${file.replace('.', '\\.')}"`), `${attr}="data:image/png;base64,${data}"`);
+}
 
 // 埋め込んだ JS と CSS だけを、中身のハッシュで許す（'unsafe-inline' は使わない）。
 // file:// では 'self' が効かないので、画像・音声は data: と blob: だけを許す
