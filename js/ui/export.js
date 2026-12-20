@@ -2,6 +2,7 @@
 import { $, setStatus } from '../dom.js';
 import { state, audio } from '../state.js';
 import { formats, formatLabel } from '../core/formats.js';
+import { outputSize } from '../core/camera.js';
 import { ready, total, at, sync, pause, clock } from '../app.js';
 import { drawFrame, preview } from '../render.js';
 import { audioContext, startAudio, stopAudio, audioRefresh } from '../audio.js';
@@ -61,10 +62,11 @@ async function exportVideo() {
   lock(true);
   state.exportCancelled = false;
   const c = document.createElement('canvas'),
-    width = +$('res').value,
+    res = +$('res').value,
     fps = +$('fps').value;
-  c.width = width;
-  c.height = (width * 9) / 16;
+  const size = outputSize(state.ratio, res);
+  c.width = size.w;
+  c.height = size.h;
   const duration = total(),
     parts = [];
   let stream,
@@ -81,7 +83,7 @@ async function exportVideo() {
     }
     for (const type of choices) {
       try {
-        rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: width >= 3840 ? 35000000 : 12000000 });
+        rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: res >= 3840 ? 35000000 : 12000000 });
         break;
       } catch {
         /* 次の形式を試す */
@@ -131,7 +133,7 @@ async function exportVideo() {
       const blob = new Blob(parts, { type });
       if (!blob.size) throw Error('動画が空でした');
       saveFile(blob, `comic-camera.${ext}`);
-      setStatus(`書き出し完了：${ext.toUpperCase()} / ${width} × ${c.height}`);
+      setStatus(`書き出し完了：${ext.toUpperCase()} / ${c.width} × ${c.height}`);
     }
   } catch (e) {
     setStatus('書き出しエラー：' + e.message);

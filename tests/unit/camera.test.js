@@ -8,6 +8,7 @@ import {
   cameraTotal,
   cameraAt,
   frameOf,
+  outputSize,
   W,
   H,
 } from '../../js/core/camera.js';
@@ -88,6 +89,11 @@ describe('動画の向き', () => {
     expect(camera(point(0.5, 0.5, 100), 320, 180, 320, 180, frameOf('9:16')).scale).toBeCloseTo(2.25);
     // 縦長の画像 320×1280 は、高さ 1280 に合わせる（1 倍）。拡大率 200% なら 2 倍
     expect(camera(point(0.5, 0.5, 200), 320, 1280, 320, 1280, frameOf('9:16')).scale).toBeCloseTo(2);
+  });
+  it('書き出す大きさは、解像度の値（横の幅）と同じ倍率で縦長にする', () => {
+    expect(outputSize('16:9', 1920)).toEqual({ w: 1920, h: 1080 });
+    expect(outputSize('9:16', 1920)).toEqual({ w: 1080, h: 1920 });
+    expect(outputSize('9:16', 3840)).toEqual({ w: 2160, h: 3840 });
   });
   it('向きを指定しないときは横 16:9', () => {
     expect(camera(point(0.5, 0.5, 100), 320, 180).scale).toBeCloseTo(4);

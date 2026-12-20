@@ -228,6 +228,15 @@ export function bindTimeline() {
       if (was) play();
     };
 
+  // 動画の向き：地点の数字はそのままで、枠・プレビュー・書き出しの形だけが変わる（Undo で戻せる）
+  for (const b of $('ratio').querySelectorAll('button'))
+    b.onclick = () => {
+      if (state.exporting || state.ratio === b.dataset.ratio) return;
+      state.ratio = b.dataset.ratio;
+      sync();
+      setStatus(b.dataset.ratio === '9:16' ? '縦 9:16（ショート用）にしました' : '横 16:9 にしました');
+    };
+
   // クオンタイズ：ON にしたら全地点をそろえる。OFF にしても、そろえた地点はそのまま
   $('quantize').onchange = () => {
     if (state.exporting) return;

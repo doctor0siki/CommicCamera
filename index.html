@@ -326,6 +326,12 @@
       <section id="previewPanel" class="panel preview-panel" aria-labelledby="previewTitle">
         <div class="panel-head">
           <h2 id="previewTitle">プレビュー</h2>
+          <div id="ratio" class="segmented ratio" role="group" aria-label="動画の向き">
+            <button type="button" data-ratio="16:9" aria-pressed="true" title="横長の動画（16:9）">横 16:9</button>
+            <button type="button" data-ratio="9:16" aria-pressed="false" title="縦長の動画（9:16・ショート用）">
+              縦 9:16
+            </button>
+          </div>
           <button
             id="previewFullscreen"
             class="icon-btn"
@@ -511,9 +517,9 @@
           <label class="field"
             ><span>解像度</span
             ><select id="res">
-              <option value="1920">1080p（1920 × 1080）</option>
-              <option value="1280">720p（1280 × 720）</option>
-              <option value="3840">4K（3840 × 2160）</option>
+              <option value="1920" data-name="1080p">1080p（1920 × 1080）</option>
+              <option value="1280" data-name="720p">720p（1280 × 720）</option>
+              <option value="3840" data-name="4K">4K（3840 × 2160）</option>
             </select></label
           >
           <label class="field"

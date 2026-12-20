@@ -20,6 +20,7 @@ function snapshot() {
     images,
     bpm: bpmValue(),
     grid: state.grid,
+    ratio: state.ratio,
     quantize: $('quantize').checked,
     beatOrigin: beatOriginValue(),
     beatMode: $('beatMode').checked,
@@ -29,7 +30,7 @@ function snapshot() {
   };
 }
 const signature = (s) =>
-  JSON.stringify([s.points, s.firstStart, s.bpm, s.grid, s.quantize, s.beatOrigin, s.beatMode, s.beatFirst]);
+  JSON.stringify([s.points, s.firstStart, s.bpm, s.grid, s.ratio, s.quantize, s.beatOrigin, s.beatMode, s.beatFirst]);
 const same = (a, b) => a && b && a.images === b.images && a.beatTimes === b.beatTimes && signature(a) === signature(b);
 
 export function historyButtons() {
@@ -97,6 +98,7 @@ export function historyStep(redo = false) {
     state.images = target.images;
     $('bpm').value = target.bpm;
     state.grid = target.grid;
+    state.ratio = target.ratio;
     $('quantize').checked = target.quantize;
     $('beatOrigin').value = target.beatOrigin;
     state.beatTimes = target.beatTimes;

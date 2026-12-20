@@ -1,6 +1,6 @@
 // プロジェクトファイル（JSON）の作成と読み込み（DOM に触れない）
 import { clamp, val } from './util.js';
-import { easeNames } from './camera.js';
+import { easeNames, RATIOS } from './camera.js';
 
 export const PROJECT_VERSION = 3;
 
@@ -21,6 +21,7 @@ export function buildProject({ images, imageNames, points, firstStart, settings,
     quantize: settings.quantize,
     metro: settings.metro,
     metroVolume: settings.metroVolume,
+    ratio: settings.ratio,
     audio: audio || null,
   };
 }
@@ -73,6 +74,8 @@ export function parseProject(p) {
     quantize: (p.quantize ?? p.autoBeat) !== false,
     metro: p.metro !== false,
     metroVolume: clamp(val(p.metroVolume, 80), 0, 100),
+    // 動画の向き。項目が無い古いファイル・知らない向きは横 16:9
+    ratio: Object.hasOwn(RATIOS, p.ratio) ? p.ratio : '16:9',
     // BGM は dataURL のときだけ読む（外部の URL を渡されてもブラウザに通信させない）
     audio:
       typeof p.audio?.data === 'string' && p.audio.data.startsWith('data:')
