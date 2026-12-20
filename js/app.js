@@ -2,7 +2,7 @@
 import { $, setStatus } from './dom.js';
 import { state, audio } from './state.js';
 import { clamp, val } from './core/util.js';
-import { A, point, camera, transition, cameraAt, startTime, cameraTotal } from './core/camera.js';
+import { A, point, camera, transition, cameraAt, startTime, cameraTotal, frameOf, outputSize } from './core/camera.js';
 import { layoutSheet } from './core/sheet.js';
 import { beatList, gridTimes } from './core/beats.js';
 import { drawFrame, mapDraw, waveDraw, preview } from './render.js';
@@ -36,11 +36,32 @@ export function aspect() {
   return ready() ? sheet().width / sheet().height : A;
 }
 
-/** 今の画像で地点 p を映すときのカメラ（拡大率 100% = 1枚目がちょうど映る） */
+/** 今の動画の向きの基準の大きさ（横 1280×720・縦 720×1280） */
+export const frame = () => frameOf(state.ratio);
+
+/** 今の画像で地点 p を映すときのカメラ（拡大率 100% = 1枚目がちょうど枠に収まる） */
 export const cameraOf = (p) => {
   const s = sheet();
-  return camera(p, s.width, s.height, s.parts[0].w, s.height);
+  return camera(p, s.width, s.height, s.parts[0].w, s.height, frame());
 };
+
+/** 動画の向きを、プレビューの大きさ・切り替えボタン・書き出しの解像度の表示に出す */
+function ratioRefresh() {
+  const f = frame();
+  if (preview.width !== f.w || preview.height !== f.h) {
+    preview.width = f.w;
+    preview.height = f.h;
+  }
+  $('previewPanel').dataset.ratio = state.ratio;
+  for (const b of $('ratio').querySelectorAll('button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.ratio === state.ratio));
+    b.disabled = state.exporting;
+  }
+  for (const o of $('res').options) {
+    const s = outputSize(state.ratio, +o.value);
+    o.textContent = `${o.dataset.name}（${s.w} × ${s.h}）`;
+  }
+}
 export const transitionOf = (p, q, t) => transition(p, q, t, aspect());
 /** 時刻 t（秒）のカメラ */
 export const at = (t) => cameraAt(state.points, state.firstStart, t, aspect());
@@ -143,6 +164,7 @@ export function sync() {
   $('up').disabled = selected <= 0 || exporting;
   $('down').disabled = selected < 0 || selected >= points.length - 1 || exporting;
   renderTable();
+  ratioRefresh();
   mapDraw();
   drawFrame(preview, p || point());
   clock(p ? startTimeOf(selected) : 0);

@@ -310,15 +310,22 @@ test.describe('枠の回転', () => {
     await expect(page.locator('#rotationN')).toHaveValue('0');
   });
 
-  test('回転は ±30° まで、Shift で 5° 刻み', async ({ app: { page } }) => {
+  test('つまみをぐるっと回すと 180° を越えて回り、360° で止まる。Shift で 5° 刻み', async ({ app: { page } }) => {
     await openImage(page);
     await clickMap(page, 0.5, 0.5);
     const { cx, cy, hx, hy } = await handleOf(page);
     await page.mouse.move(hx, hy);
     await page.mouse.down();
     await page.mouse.move(cx - 150, cy, { steps: 5 });
+    await expect(page.locator('#rotationN')).toHaveValue('90');
+    // 左回りに 30° ずつ1周半まわす（90° → 540° のつもりでも 360° で止まる）
+    for (let d = 120; d <= 540; d += 30) {
+      const rad = (d * Math.PI) / 180;
+      await page.mouse.move(cx - 150 * Math.sin(rad), cy - 150 * Math.cos(rad));
+      if (d === 270) await expect(page.locator('#rotationN')).toHaveValue('270');
+    }
     await page.mouse.up();
-    await expect(page.locator('#rotationN')).toHaveValue('30');
+    await expect(page.locator('#rotationN')).toHaveValue('360');
     await page.locator('#undo').click();
     await page.mouse.move(hx, hy);
     await page.mouse.down();
@@ -389,6 +396,37 @@ test.describe('キーフレーム', () => {
     expect(r[0][3]).toBe('200%');
     expect(r[0][4]).toBe('-10°');
     await expect(page.locator('#pointTitle')).toHaveText('地点 1');
+  });
+
+  test('拡大率は 3000% まで上げられる（欄・つまみ・ホイール・一覧）', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    await expect(page.locator('#zoom')).toHaveAttribute('max', '3000');
+    await expect(page.locator('#zoomN')).toHaveAttribute('max', '3000');
+    await page.locator('#zoomN').fill('2990');
+    await page.locator('#zoomN').press('Enter');
+    expect((await rows(page))[0][3]).toBe('2990%');
+    // ホイールで上げても 3000% で止まる
+    const box = await page.locator('#map').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -100);
+    await expect(page.locator('#zoomN')).toHaveValue('3000');
+    await page.mouse.wheel(0, -100);
+    await expect(page.locator('#zoomN')).toHaveValue('3000');
+    // 欄に超える値を入れても 3000% に収める
+    await page.locator('#zoomN').fill('3500');
+    await page.locator('#zoomN').press('Enter');
+    expect((await rows(page))[0][3]).toBe('3000%');
+  });
+
+  test('回転のつまみと欄は ±360° まで', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    await expect(page.locator('#rotation')).toHaveAttribute('max', '360');
+    await expect(page.locator('#rotation')).toHaveAttribute('min', '-360');
+    await page.locator('#rotationN').fill('180');
+    await page.locator('#rotationN').press('Enter');
+    expect((await rows(page))[0][4]).toBe('180°');
   });
 
   test('全地点クリアで一覧が空になる', async ({ app: { page } }) => {
@@ -537,12 +575,14 @@ test.describe('キーフレーム一覧で直す', () => {
     expect((await rows(page))[1][2]).toBe('30% / 70%');
   });
 
-  test('回転を直す（±30° に収める）', async ({ app: { page } }) => {
+  test('回転を直す（±360° に収める）', async ({ app: { page } }) => {
     await setup(page);
     await editCell(page, 0, 4, [['地点 1 の回転（°）', '15']]);
     expect((await rows(page))[0][4]).toBe('15°');
-    await editCell(page, 0, 4, [['地点 1 の回転（°）', '99']]);
-    expect((await rows(page))[0][4]).toBe('30°');
+    await editCell(page, 0, 4, [['地点 1 の回転（°）', '-200']]);
+    expect((await rows(page))[0][4]).toBe('-200°');
+    await editCell(page, 0, 4, [['地点 1 の回転（°）', '999']]);
+    expect((await rows(page))[0][4]).toBe('360°');
   });
 
   test('停止・移動を直しても、他の地点の開始時刻は動かない', async ({ app: { page } }) => {
@@ -1027,6 +1067,119 @@ test.describe('プロジェクト', () => {
       buffer: Buffer.from('{"version":9}'),
     });
     await expect(page.locator('#status')).toHaveText('プロジェクトを開けませんでした');
+  });
+});
+
+test.describe('動画の向き（横 16:9・縦 9:16）', () => {
+  const ratio = (page, r) => page.locator(`#ratio [data-ratio="${r}"]`);
+
+  /** 地図の真ん中を通る青い枠の幅と高さ（canvas の画素）。上辺の外に回転つまみがあるので、高さは下辺から測る */
+  function frameBox(page) {
+    return page.evaluate(() => {
+      const c = document.getElementById('map'),
+        { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height),
+        n = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().slice(1), 16),
+        rgb = [n >> 16, (n >> 8) & 255, n & 255],
+        is = (x, y) => {
+          const i = (y * c.width + x) * 4;
+          return rgb.reduce((d, v, k) => d + Math.abs(data[i + k] - v), 0) < 40;
+        };
+      const cx = c.width >> 1,
+        cy = c.height >> 1;
+      let left = -1,
+        right = -1,
+        bottom = -1;
+      for (let x = 0; x < c.width; x++)
+        if (is(x, cy)) {
+          if (left < 0) left = x;
+          right = x;
+        }
+      for (let y = c.height - 1; y > cy; y--)
+        if (is(cx, y)) {
+          bottom = y;
+          break;
+        }
+      return { w: right - left, h: 2 * (bottom - cy) };
+    });
+  }
+  const previewSize = (page) =>
+    page.locator('#preview').evaluate((c) => {
+      const r = c.getBoundingClientRect();
+      return { width: c.width, height: c.height, shownW: r.width, shownH: r.height };
+    });
+
+  test('初期は横 16:9。縦 9:16 を押すとプレビューが 720×1280 になり、画面に収まる', async ({ app: { page } }) => {
+    await expect(ratio(page, '16:9')).toHaveAttribute('aria-pressed', 'true');
+    expect(await previewSize(page)).toMatchObject({ width: 1280, height: 720 });
+    await ratio(page, '9:16').click();
+    await expect(ratio(page, '9:16')).toHaveAttribute('aria-pressed', 'true');
+    await expect(ratio(page, '16:9')).toHaveAttribute('aria-pressed', 'false');
+    const p = await previewSize(page);
+    expect(p).toMatchObject({ width: 720, height: 1280 });
+    // 縦長のまま縮めて出す（縦横比 9:16）。ページはスクロールしない
+    expect(p.shownW / p.shownH).toBeCloseTo(9 / 16, 1);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(1000);
+    // 全画面でも縦長のまま、画面に収まる
+    await page.locator('#previewFullscreen').click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement?.id)).toBe('previewPanel');
+    const f = await previewSize(page);
+    expect(f.shownW / f.shownH).toBeCloseTo(9 / 16, 1);
+    expect(f.shownH).toBeLessThanOrEqual(await page.evaluate(() => innerHeight));
+  });
+
+  test('縦 9:16 にすると地図の青い枠が縦長になり、地点の数字は変わらない', async ({ app: { page } }) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    const wide = await frameBox(page),
+      before = await rows(page);
+    expect(wide.w / wide.h).toBeCloseTo(16 / 9, 1);
+    await ratio(page, '9:16').click();
+    const tall = await frameBox(page);
+    expect(tall.w / tall.h).toBeCloseTo(9 / 16, 1);
+    expect(await rows(page)).toEqual(before);
+  });
+
+  test('向きの切り替えは Undo / Redo で戻せる', async ({ app: { page } }) => {
+    await openImage(page);
+    await ratio(page, '9:16').click();
+    await page.locator('#undo').click();
+    await expect(ratio(page, '16:9')).toHaveAttribute('aria-pressed', 'true');
+    expect(await previewSize(page)).toMatchObject({ width: 1280, height: 720 });
+    await page.locator('#redo').click();
+    await expect(ratio(page, '9:16')).toHaveAttribute('aria-pressed', 'true');
+    expect(await previewSize(page)).toMatchObject({ width: 720, height: 1280 });
+  });
+
+  test('向きはプロジェクトに保存され、読み込むと戻る', async ({ app: { page } }, testInfo) => {
+    await openImage(page);
+    await clickMap(page, 0.5, 0.5);
+    await ratio(page, '9:16').click();
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#saveProject').click()]);
+    const file = testInfo.outputPath('project.json');
+    await download.saveAs(file);
+    await page.reload();
+    await expect(ratio(page, '16:9')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#projectFile').setInputFiles(file);
+    await expect(page.locator('#status')).toHaveText('プロジェクトを読み込みました');
+    await expect(ratio(page, '9:16')).toHaveAttribute('aria-pressed', 'true');
+    expect(await previewSize(page)).toMatchObject({ width: 720, height: 1280 });
+  });
+
+  test('縦 9:16 のときは書き出しの解像度が縦長になり、その大きさで書き出す', async ({ app: { page } }) => {
+    test.slow();
+    await openImage(page);
+    await page.locator('#quantize').uncheck();
+    await clickMap(page, 0.5, 0.5);
+    await page.locator('#hold').fill('0.3');
+    await page.locator('#hold').press('Enter');
+    await ratio(page, '9:16').click();
+    await page.locator('#openExport').click();
+    await expect(page.locator('#res')).toContainText('1080 × 1920');
+    await expect(page.locator('#res')).toContainText('720 × 1280');
+    await expect(page.locator('#res')).toContainText('2160 × 3840');
+    await page.locator('#res').selectOption('1280');
+    await Promise.all([page.waitForEvent('download', { timeout: 20_000 }), page.locator('#export').click()]);
+    await expect(page.locator('#status')).toHaveText(/^書き出し完了：(MP4|WEBM) \/ 720 × 1280$/);
   });
 });
 

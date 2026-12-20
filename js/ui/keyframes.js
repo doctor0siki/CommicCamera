@@ -2,7 +2,7 @@
 import { $, setStatus, showAlert, confirmAction } from '../dom.js';
 import { state } from '../state.js';
 import { clamp, val } from '../core/util.js';
-import { easeNames } from '../core/camera.js';
+import { easeNames, MAX_ZOOM, MAX_ROTATE } from '../core/camera.js';
 import { moveStart, setHold, setTravel, duplicateAfter, swapShots, moveShot } from '../core/timing.js';
 import { cameraOf, startTimeOf, sync, pause, select, update } from '../app.js';
 import { historyBegin, historyEnd } from '../history.js';
@@ -228,13 +228,13 @@ function cellSpec(i, kind) {
       };
     case 'z':
       return {
-        fields: [{ label: `${n}拡大率（%）`, value: p.z, step: 5, min: 100, max: 1000 }],
-        commit: ([z]) => set(() => (p.z = clamp(z, 100, 1000)))(),
+        fields: [{ label: `${n}拡大率（%）`, value: p.z, step: 5, min: 100, max: MAX_ZOOM }],
+        commit: ([z]) => set(() => (p.z = clamp(z, 100, MAX_ZOOM)))(),
       };
     case 'r':
       return {
-        fields: [{ label: `${n}回転（°）`, value: p.r, step: 1, min: -30, max: 30 }],
-        commit: ([r]) => set(() => (p.r = clamp(r, -30, 30)))(),
+        fields: [{ label: `${n}回転（°）`, value: p.r, step: 1, min: -MAX_ROTATE, max: MAX_ROTATE }],
+        commit: ([r]) => set(() => (p.r = clamp(r, -MAX_ROTATE, MAX_ROTATE)))(),
       };
     case 'hold':
       return {
@@ -377,14 +377,18 @@ export function bindKeyframes() {
     $(id).addEventListener('change', historyEnd);
   }
   for (const [id, key, min, max] of [
-    ['zoom', 'z', 100, 1000],
-    ['zoomN', 'z', 100, 1000],
-    ['rotation', 'r', -30, 30],
-    ['rotationN', 'r', -30, 30],
-  ])
+    ['zoom', 'z', 100, MAX_ZOOM],
+    ['zoomN', 'z', 100, MAX_ZOOM],
+    ['rotation', 'r', -MAX_ROTATE, MAX_ROTATE],
+    ['rotationN', 'r', -MAX_ROTATE, MAX_ROTATE],
+  ]) {
+    // 欄とつまみの上限も同じ値にする（上限は core/camera.js の1か所で決める）
+    $(id).min = min;
+    $(id).max = max;
     $(id).addEventListener(id === 'zoom' || id === 'rotation' ? 'input' : 'change', (e) =>
       update(key, clamp(val(e.target.value, state.points[state.selected]?.[key]), min, max)),
     );
+  }
   for (const [id, min, max] of [
     ['hold', 0, 120],
     ['travel', 0, 3600],

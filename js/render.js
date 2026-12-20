@@ -1,8 +1,7 @@
 // Canvas への描画：プレビュー・カメラ経路の地図・波形タイムライン
 import { $ } from './dom.js';
 import { state, audio } from './state.js';
-import { W, H } from './core/camera.js';
-import { ready, sheet, cameraOf, transitionOf, startTimeOf, total, beats } from './app.js';
+import { ready, sheet, frame, cameraOf, transitionOf, startTimeOf, total, beats } from './app.js';
 import { onEvery } from './core/beats.js';
 import { viewOf, follow } from './core/view.js';
 import { peakAt } from './core/peaks.js';
@@ -60,7 +59,7 @@ export function drawFrame(c, p) {
   ctx.fillRect(0, 0, c.width, c.height);
   if (!ready() || !p) return;
   const a = cameraOf(p),
-    s = (a.scale * c.width) / W,
+    s = (a.scale * c.width) / frame().w,
     sh = sheet();
   ctx.save();
   ctx.translate(c.width / 2, c.height / 2);
@@ -95,7 +94,7 @@ export function rotateHandle() {
     a = cameraOf(p),
     cx = r.x + a.x * r.w,
     cy = r.y + a.y * r.h,
-    d = ((H / a.scale / sheet().height) * r.h) / 2 + 22 * k;
+    d = ((frame().h / a.scale / sheet().height) * r.h) / 2 + 22 * k;
   return { cx, cy, x: cx - d * Math.sin(a.rad), y: cy - d * Math.cos(a.rad), k };
 }
 
@@ -151,8 +150,9 @@ export function mapDraw(p = state.points[state.selected]) {
     const a = cameraOf(p),
       x = r.x + a.x * r.w,
       y = r.y + a.y * r.h,
-      vw = (W / a.scale / sh.width) * r.w,
-      vh = (H / a.scale / sh.height) * r.h;
+      f = frame(),
+      vw = (f.w / a.scale / sh.width) * r.w,
+      vh = (f.h / a.scale / sh.height) * r.h;
     mc.save();
     mc.translate(x, y);
     mc.rotate(-a.rad);
@@ -168,7 +168,7 @@ export function mapDraw(p = state.points[state.selected]) {
   const handle = p === points[selected] ? rotateHandle() : null;
   if (handle) {
     const a = cameraOf(p),
-      top = ((H / a.scale / sh.height) * r.h) / 2;
+      top = ((frame().h / a.scale / sh.height) * r.h) / 2;
     mc.save();
     mc.strokeStyle = c.accent;
     mc.lineWidth = 2 * k;

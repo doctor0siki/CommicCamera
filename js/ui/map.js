@@ -3,7 +3,7 @@
 import { $, setStatus, confirmAction } from '../dom.js';
 import { state } from '../state.js';
 import { clamp } from '../core/util.js';
-import { point } from '../core/camera.js';
+import { point, MAX_ZOOM, MAX_ROTATE } from '../core/camera.js';
 import { insertAt } from '../core/timing.js';
 import { ready, cameraOf, sync, pause, select, update, gridList, seekTo, startTimeOf } from '../app.js';
 import { map, mapRect, mapScale, mapDraw, rotateHandle } from '../render.js';
@@ -13,9 +13,14 @@ import { historyBegin, historyEnd, historyGroupKey } from '../history.js';
 const VIEW_MIN = 0.5,
   VIEW_MAX = 8,
   VIEW_STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8];
-/** 回転の範囲（°）と、Shift を押したときの刻み */
-const ROTATE_MAX = 30,
-  ROTATE_SNAP = 5;
+/** Shift を押して回したときの刻み（°） */
+const ROTATE_SNAP = 5;
+/**
+ * つまみのドラッグ：刻む前の角度と、前のポインターの向き。
+ * 180° を越えて回し続けられるよう、前の向きからの差を足していく（上限で止めても、戻せばすぐ戻る）
+ */
+let rotateRaw = 0,
+  rotateLast = 0;
 
 /** マウスの位置を canvas の画素にする */
 function canvasPoint(e) {
@@ -55,10 +60,14 @@ function viewRefresh() {
 function rotateTo(e) {
   const h = rotateHandle();
   if (!h) return;
-  const c = canvasPoint(e);
-  let deg = (Math.atan2(-(c.x - h.cx), -(c.y - h.cy)) * 180) / Math.PI;
-  deg = e.shiftKey ? Math.round(deg / ROTATE_SNAP) * ROTATE_SNAP : Math.round(deg);
-  state.points[state.drag].r = clamp(deg, -ROTATE_MAX, ROTATE_MAX);
+  const c = canvasPoint(e),
+    to = (Math.atan2(-(c.x - h.cx), -(c.y - h.cy)) * 180) / Math.PI,
+    // 前の向きからの差を -180〜180° にして足す（-180° と 180° の境目で飛ばない）
+    d = ((((to - rotateLast) % 360) + 540) % 360) - 180;
+  rotateLast = to;
+  rotateRaw = clamp(rotateRaw + d, -MAX_ROTATE, MAX_ROTATE);
+  const deg = e.shiftKey ? Math.round(rotateRaw / ROTATE_SNAP) * ROTATE_SNAP : Math.round(rotateRaw);
+  state.points[state.drag].r = clamp(deg, -MAX_ROTATE, MAX_ROTATE);
   sync();
 }
 
@@ -87,6 +96,7 @@ export function bindMap() {
       pause();
       state.drag = state.selected;
       state.dragMode = 'rotate';
+      rotateRaw = rotateLast = points[state.selected].r;
       map.setPointerCapture(e.pointerId);
       return;
     }
@@ -200,7 +210,7 @@ export function bindMap() {
       wheelTimer = setTimeout(() => {
         if (historyGroupKey() === 'wheel') historyEnd();
       }, 300);
-      update('z', clamp(state.points[state.selected].z + (e.deltaY < 0 ? 25 : -25), 100, 1000));
+      update('z', clamp(state.points[state.selected].z + (e.deltaY < 0 ? 25 : -25), 100, MAX_ZOOM));
     },
     { passive: false },
   );
