@@ -22,6 +22,11 @@ export function outputSize(ratio, res) {
   return { w: f.w * k, h: f.h * k };
 }
 
+/** 拡大率の上限（%）。下限は 100%（1枚目の画像全体） */
+export const MAX_ZOOM = 3000;
+/** 回転の上限（°）。-MAX_ROTATE〜MAX_ROTATE。0° と 360° の地点のあいだでは1回転する */
+export const MAX_ROTATE = 360;
+
 /** 緩急の種類と表示名 */
 export const easeNames = {
   smooth: 'スムーズ',
@@ -34,7 +39,7 @@ export const easeNames = {
 
 /**
  * 地点（キーフレーム）を作る
- * x, y: 画像内の位置（0〜1）／z: 拡大率（100〜1000%）／r: 回転（-30〜30°）
+ * x, y: 画像内の位置（0〜1）／z: 拡大率（100〜MAX_ZOOM%）／r: 回転（-MAX_ROTATE〜MAX_ROTATE°）
  * hold: 停止時間（秒）／travel: 次の地点までの移動時間（秒）
  */
 export const point = (x = 0.5, y = 0.5, z = 100) => ({
