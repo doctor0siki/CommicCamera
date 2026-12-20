@@ -36,6 +36,9 @@ function quantizeAll() {
 }
 
 export function bindTimeline() {
+  // 窓や枠の大きさが変わったら、波形を今の大きさで描き直す（文字が伸びないように）
+  new ResizeObserver(() => waveDraw()).observe(wave);
+
   // シークバー：つまんでいるあいだは止め、離したら元が再生中なら再開
   let resume = false;
   $('scrub').onpointerdown = () => {

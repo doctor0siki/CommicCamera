@@ -52,6 +52,15 @@ test.describe('起動', () => {
     expect(width).toBeGreaterThan(0);
   });
 
+  test('左上の名前はロゴの画像で出す', async ({ app: { page } }) => {
+    const logo = page.locator('header .brand img');
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveAttribute('alt', 'Comic Camera');
+    await expect(page.getByRole('heading', { level: 1, name: 'Comic Camera' })).toBeVisible();
+    await expect(page.locator('header .brand')).toHaveText('');
+    expect(await logo.evaluate((img) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  });
+
   test('作品固有の名前が画面に残っていない', async ({ app: { page } }) => {
     await expect(page.locator('body')).not.toContainText(/tenno/i);
   });
@@ -598,6 +607,31 @@ test.describe('Undo / Redo', () => {
     await page.keyboard.press('Control+z');
     await page.keyboard.press('Control+Shift+z');
     expect(await rows(page)).toHaveLength(2);
+  });
+});
+
+test.describe('波形タイムライン', () => {
+  // canvas の画素の縦横比が、画面に出ている大きさの縦横比と同じ＝文字や線が横に伸びない
+  const ratios = (page) =>
+    page.locator('#wave').evaluate((c) => ({ drawn: c.width / c.height, shown: c.clientWidth / c.clientHeight }));
+
+  test('窓の幅を変えても、文字が横に伸びない', async ({ app: { page } }) => {
+    let r = await ratios(page);
+    expect(r.drawn).toBeCloseTo(r.shown, 1);
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await expect
+      .poll(async () => {
+        const x = await ratios(page);
+        return Math.abs(x.drawn - x.shown) < 0.05;
+      })
+      .toBe(true);
+    await page.setViewportSize({ width: 1900, height: 1000 });
+    await expect
+      .poll(async () => {
+        const x = await ratios(page);
+        return Math.abs(x.drawn - x.shown) < 0.05;
+      })
+      .toBe(true);
   });
 });
 
