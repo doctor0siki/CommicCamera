@@ -67,3 +67,65 @@ export function makeWav(seconds = 2, rate = 22050) {
   }
   return buf;
 }
+
+/**
+ * 拍の時刻 beats（秒）に低い打音、拍と拍のまん中に小さなハイハットを鳴らす音（モノラル）。
+ * 最初の拍から後ろは、ずっと鳴り続ける低い音（立ち上がりの無い音）を重ねる。拍の検出のテストに使う
+ */
+export function beatSamples(beats, seconds, rate = 22050, { thin = null, half = false } = {}) {
+  // thin = [from, to]：その区間は音を薄くする（4拍に1回だけ小さく打ち、ハイハットも鳴らさない）
+  // half = true：低い打音は2拍に1回だけ（間の拍は軽い音だけ）。倍と半分の速さで迷いやすい曲
+  const out = new Float32Array(Math.round(seconds * rate));
+  let seed = 7;
+  const noise = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
+  const put = (t, len, f) => {
+    const from = Math.round(t * rate);
+    for (let i = 0; i < len * rate && from + i < out.length; i++) out[from + i] += f(i / rate);
+  };
+  const kick = (u) => Math.sin(2 * Math.PI * (55 + 100 * Math.exp(-u * 30)) * u) * Math.exp(-u * 12);
+  beats.forEach((t, k) => {
+    const quiet = thin && t >= thin[0] && t < thin[1];
+    if (quiet && k % 4) return;
+    if (half && k % 2) put(t, 0.04, (u) => noise() * Math.exp(-u * 70) * 0.3);
+    else put(t, 0.2, (u) => kick(u) * (quiet ? 0.25 : k % 4 ? 0.55 : 0.7));
+    if (!quiet && k < beats.length - 1) put((t + beats[k + 1]) / 2, 0.05, (u) => noise() * Math.exp(-u * 80) * 0.12);
+  });
+  if (beats.length) put(beats[0], seconds - beats[0], (u) => Math.sin(2 * Math.PI * 110 * u) * 0.08);
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(-1, Math.min(1, out[i]));
+  return out;
+}
+
+/** 一定の BPM の拍の時刻：start 秒から seconds 秒まで */
+export function steadyBeats(start, bpm, seconds) {
+  const out = [];
+  for (let t = start; t < seconds - 0.25; t += 60 / bpm) out.push(t);
+  return out;
+}
+
+/** BPM が from から to へ、start 秒から seconds 秒にかけてまっすぐ上がっていく拍の時刻 */
+export function rampBeats(start, from, to, seconds) {
+  const out = [];
+  for (let t = start; t < seconds - 0.25; t += 60 / (from + ((to - from) * (t - start)) / (seconds - start)))
+    out.push(t);
+  return out;
+}
+
+/** 頭に silence 秒の無音があり、そのあと bpm で刻む seconds 秒の WAV（16bit・22050Hz） */
+export function makeBeatWav(silence = 2.3, bpm = 128, seconds = 12, rate = 22050) {
+  const s = beatSamples(steadyBeats(silence, bpm, seconds), seconds, rate),
+    buf = Buffer.alloc(44 + s.length * 2);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + s.length * 2, 4);
+  buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(s.length * 2, 40);
+  s.forEach((v, i) => buf.writeInt16LE(Math.round(v * 30000), 44 + i * 2));
+  return buf;
+}

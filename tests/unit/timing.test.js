@@ -161,6 +161,32 @@ describe('quantize：曲の頭から、1拍単位でいちばん近い拍にそ�
   });
 });
 
+describe('quantize：格子を時刻の一覧で渡す（検出した拍・1拍目の位置）', () => {
+  it('一覧のいちばん近い時刻へ吸い付く', () => {
+    const s = make([0.1, 1.2, 2.26], [0.2, 0.2, 0.2]);
+    const fs = quantize(s.points, s.firstStart, [0, 0.4, 1, 1.7, 2.5]);
+    expect(round(starts(s.points, fs))).toEqual([0, 1, 2.5]);
+  });
+  it('同じ時刻に吸い付くときは、順番を保って一覧の次の時刻へずらす', () => {
+    const s = make([0.9, 1.05, 1.2], [0.05, 0.05, 0.05]);
+    const fs = quantize(s.points, s.firstStart, [0, 1, 1.3, 2, 2.8]);
+    expect(round(starts(s.points, fs))).toEqual([1, 1.3, 2]);
+  });
+});
+
+describe('insertAt：格子を時刻の一覧で渡す', () => {
+  const add = () => ({ ...point(), hold: 0.6, travel: 0.5 });
+  it('地点が無ければ、いちばん近い格子の時刻を1番の開始時刻にする', () => {
+    const r = insertAt([], 0, 2.4, add(), [0, 1.1, 2.3, 3.5]);
+    expect(r.firstStart).toBeCloseTo(2.3);
+  });
+  it('地点のあいだなら、いちばん近い格子の時刻に入れる', () => {
+    const s = make([0, 2.3], [0.6, 0.6]);
+    const r = insertAt(s.points, s.firstStart, 1, add(), [0, 1.1, 2.3, 3.5]);
+    expect(round(starts(s.points, r.firstStart))).toEqual([0, 1.1, 2.3]);
+  });
+});
+
 describe('moveShot：一覧の行のドラッグで並べ替える', () => {
   const shots = (pts) => pts.map((p) => p.x);
   const three = () => {

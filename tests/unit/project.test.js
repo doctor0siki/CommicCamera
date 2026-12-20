@@ -113,3 +113,38 @@ describe('buildProject / parseProject', () => {
     expect(p.audio).toBeNull();
   });
 });
+
+describe('拍の刻み方（1拍目の位置・検出した拍）', () => {
+  const base = { images: ['data:image/png;base64,AAA'], imageNames: ['a.png'], points: [], firstStart: 0 };
+  it('保存した1拍目の位置・検出した拍をそのまま読み戻せる', () => {
+    const beat = { beatOrigin: 0.75, beatMode: 'detected', beatTimes: [2.3, 2.769, 3.238], beatFirst: 1 };
+    const saved = buildProject({ ...base, settings: { ...settings, ...beat } });
+    expect(saved).toMatchObject(beat);
+    expect(parseProject(JSON.parse(JSON.stringify(saved)))).toMatchObject(beat);
+  });
+  it('検出した拍のうち、前の拍と 0.05 秒未満しか離れていないものは落とす', () => {
+    const p = parseProject({ version: 3, images: base.images, points: [], beatTimes: [1, 1, 1.02, 1.5, 1.5, 2] });
+    expect(p.beatTimes).toEqual([1, 1.5, 2]);
+  });
+  it('古いファイル（拍の項目が無い）は BPM で刻む・1拍目 0 秒として読む', () => {
+    const p = parseProject({ version: 3, images: base.images, points: [] });
+    expect(p).toMatchObject({ beatOrigin: 0, beatMode: 'bpm', beatTimes: [], beatFirst: 0 });
+  });
+  it('検出した拍は数だけを小さい順に読み、2つ未満なら BPM で刻む', () => {
+    const p = parseProject({
+      version: 3,
+      images: base.images,
+      points: [],
+      beatMode: 'detected',
+      beatTimes: [3, 'x', -1, 1, null, 2],
+      beatFirst: 99,
+      beatOrigin: -5,
+    });
+    expect(p.beatTimes).toEqual([1, 2, 3]);
+    expect(p.beatFirst).toBe(2);
+    expect(p.beatOrigin).toBe(0);
+    expect(
+      parseProject({ version: 3, images: base.images, points: [], beatMode: 'detected', beatTimes: [1] }).beatMode,
+    ).toBe('bpm');
+  });
+});
